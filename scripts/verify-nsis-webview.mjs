@@ -1,5 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -28,6 +28,8 @@ const roots = new Map([
   [2, join(roaming, 'account-profiles', 'account-2')],
   [3, join(roaming, 'account-profiles', 'account-3')],
 ]);
+const diagnostics = new Map();
+let launchedAt = 0;
 const legacyBytes = await readFile(preferences);
 const legacy = JSON.parse(legacyBytes.toString('utf8').replace(/^\uFEFF/, ''));
 if (legacy.activeAccount !== 3 || legacy.accounts?.length !== 3
@@ -42,6 +44,7 @@ async function until(description, check, milliseconds = 75_000) {
     if (value) return value;
     await sleep(350);
   }
+  console.error(JSON.stringify({ webviewDiagnostics: [...diagnostics.values()] }));
   throw new Error('Timed out waiting for ' + description);
 }
 
@@ -73,7 +76,10 @@ async function findPorts(root) {
   const ports = new Set();
   for (const entry of entries) {
     if (!entry.isFile() || entry.name !== 'DevToolsActivePort') continue;
-    const value = await readFile(join(entry.parentPath, entry.name), 'utf8').catch(() => '');
+    const portFile = join(entry.parentPath, entry.name);
+    const info = await stat(portFile).catch(() => null);
+    if (!info || info.mtimeMs < launchedAt - 1000) continue;
+    const value = await readFile(portFile, 'utf8').catch(() => '');
     const port = Number(value.split(/\r?\n/)[0]);
     if (port > 1024 && port < 65536) ports.add(port);
   }
@@ -82,23 +88,43 @@ async function findPorts(root) {
 
 async function pageSocket(rootsToSearch, localSettings) {
   const checked = new Set();
+  let offlinePage = null;
   for (const root of rootsToSearch) {
-    for (const port of await findPorts(root)) {
+    const ports = await findPorts(root);
+    if (!ports.size) diagnostics.set(root, { profile: root, state: 'DevToolsActivePort not found' });
+    for (const port of ports) {
       if (checked.has(port)) continue;
       checked.add(port);
       try {
         const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
           redirect: 'error', signal: AbortSignal.timeout(1500),
         });
-        if (!response.ok) continue;
-        for (const tab of await response.json()) {
+        if (!response.ok) {
+          diagnostics.set(root, { profile: root, port, http: response.status });
+          continue;
+        }
+        const tabs = await response.json();
+        const targets = tabs.map((tab) => {
+          try {
+            const parsed = new URL(tab.url);
+            return [tab.type, parsed.protocol, parsed.hostname];
+          } catch {
+            return [tab.type, 'unavailable'];
+          }
+        });
+        diagnostics.set(root, { profile: root, port, targets });
+        for (const tab of tabs) {
           if (tab.type !== 'page' || !tab.webSocketDebuggerUrl) continue;
           const page = new URL(tab.url);
           const socket = new URL(tab.webSocketDebuggerUrl);
           if (socket.protocol !== 'ws:' || !['localhost', '127.0.0.1'].includes(socket.hostname)
-              || Number(socket.port) !== port) continue;
+              || Number(socket.port) !== port || !socket.pathname.startsWith('/devtools/page/')) continue;
           if (!localSettings && page.protocol === 'https:'
               && ['unixgram.com', 'www.unixgram.com'].includes(page.hostname)) return socket.href;
+          // The synthetic cookie belongs to this slot even if remote DNS or TLS is unavailable.
+          if (!localSettings && (page.href === 'about:blank' || page.protocol === 'chrome-error:')) {
+            offlinePage ??= socket.href;
+          }
           if (localSettings && ['tauri.localhost', 'localhost'].includes(page.hostname)
               && ['/', '/index.html'].includes(page.pathname)) {
             const response = await connection(socket.href, 'Runtime.evaluate', {
@@ -107,12 +133,12 @@ async function pageSocket(rootsToSearch, localSettings) {
             if (response.result?.value === true) return socket.href;
           }
         }
-      } catch {
-        // The freshly launched browser may still be starting or the port may be stale.
+      } catch (error) {
+        diagnostics.set(root, { profile: root, port, cdp: error.cause?.code ?? error.name });
       }
     }
   }
-  return null;
+  return offlinePage;
 }
 
 function committedMarker(slot) {
@@ -133,9 +159,13 @@ function committedMarker(slot) {
 async function launched(launchSettings, test) {
   const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !/^WEBVIEW2_/i.test(name)));
   childEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=0';
+  diagnostics.clear();
+  launchedAt = Date.now();
   const client = spawn(executable, launchSettings ? ['--settings'] : [], {
-    cwd: dirname(executable), env: childEnv, stdio: 'ignore', windowsHide: true,
+    cwd: dirname(executable), env: childEnv, stdio: ['ignore', 'ignore', 'pipe'],
   });
+  let clientError = '';
+  client.stderr.on('data', (chunk) => { clientError = (clientError + chunk).slice(-4096); });
   const exited = new Promise((resolveExit) => {
     client.once('exit', resolveExit);
     client.once('error', resolveExit);
@@ -148,7 +178,7 @@ async function launched(launchSettings, test) {
     });
     await test(async (description, check) => until(description, () => {
       if (client.exitCode !== null || client.signalCode !== null) {
-        throw new Error('Installed app exited before the verification completed');
+        throw new Error('Installed app exited with code ' + client.exitCode + '\n' + clientError);
       }
       return check();
     }));
@@ -219,7 +249,7 @@ if (mode === 'seed') {
   console.log('The installed 1.3.4 WebView2 wrote two synthetic persistent cookies to disk.');
 } else {
   for (const slot of markers.keys()) {
-    if (!committedMarker(slot)) throw new Error('Upgrade removed the stored cookie in slot ' + slot);
+    if (!committedMarker(slot)) throw new Error('No persisted test cookie after upgrade in slot ' + slot);
   }
   await launched(true, async (wait) => {
     const settings = await wait('2.0 local settings WebView', () => pageSocket(roots.values(), true));

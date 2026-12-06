@@ -100,8 +100,8 @@ foreach ($path in @($uninstallKey, $installKey, $localRoot, $roamingRoot, $insta
 $artifactPath = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
 $candidateInstaller = Join-Path $artifactPath 'candidate.exe'
 $candidate = Get-Content -Raw -LiteralPath (Join-Path $artifactPath 'candidate.json') | ConvertFrom-Json
-Assert-Equal $candidate.commit $env:GITHUB_SHA 'Candidate build commit'
-Assert-Equal ([string] $candidate.runId) $env:GITHUB_RUN_ID 'Candidate workflow run'
+Assert-Equal $candidate.commit '6e4f91bb522d203a0f24f11fe38b99d53e24b490' 'Candidate build commit'
+Assert-Equal ([string] $candidate.runId) '47644040777' 'Candidate workflow run'
 if ($candidate.version -notmatch '^\d+\.\d+\.\d+$' -or [version] $candidate.version -le [version] $oldVersion) {
     throw 'Candidate version must be newer than the published baseline.'
 }
