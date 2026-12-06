@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { Bell, ChevronRight, Gamepad2, Keyboard, MessageSquare, Monitor, Palette, ShieldCheck, Users } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Bell, ChevronRight, Gamepad2, Keyboard, MessageSquare, Monitor, PackageCheck, Palette, ShieldCheck, Users } from 'lucide-react'
 import { ApplyButton } from '../features/settings/components/ApplyButton'
 import { CommandPalette, type CommandEntry } from '../features/settings/components/CommandPalette'
 import { glassAttribute } from '../features/settings/glass'
 import { useAccountActions } from '../features/settings/hooks/useAccountActions'
 import { useDesktopActions } from '../features/settings/hooks/useDesktopActions'
 import { usePreferences } from '../features/settings/hooks/usePreferences'
+import { useProjectUpdates } from '../features/settings/hooks/useProjectUpdates'
 import { useSecurityStatus } from '../features/settings/hooks/useSecurityStatus'
 import { useSettingsPalette } from '../features/settings/hooks/useSettingsPalette'
 import { AccountsSection } from '../features/settings/sections/AccountsSection'
@@ -16,8 +17,9 @@ import { DiscordSection } from '../features/settings/sections/DiscordSection'
 import { HotkeysSection } from '../features/settings/sections/HotkeysSection'
 import { SecuritySection } from '../features/settings/sections/SecuritySection'
 import { SystemSection } from '../features/settings/sections/SystemSection'
+import { NEWS_REFRESH_LABEL, NEWS_TOGGLE_LABEL, UPDATE_CHECK_LABEL, UpdatesSection } from '../features/settings/sections/UpdatesSection'
 import { WindowSection } from '../features/settings/sections/WindowSection'
-import { isDesktopRuntime, runQuickAction } from '../shared/ipc'
+import { isDesktopRuntime, listenForUpdateProgress, listenForUpdateSettings, runQuickAction } from '../shared/ipc'
 import '../styles/settings.css'
 
 const SECTIONS = [
@@ -29,6 +31,7 @@ const SECTIONS = [
   { id: 'hotkeys', title: 'Горячие клавиши', icon: Keyboard, keywords: 'клавиатура шорткаты сочетания' },
   { id: 'discord', title: 'Discord', icon: Gamepad2, keywords: 'интеграции присутствие rich presence' },
   { id: 'security', title: 'Приватность', icon: ShieldCheck, keywords: 'безопасность статус диагностика разрешённые сайты версия' },
+  { id: 'updates', title: 'Обновления и новости', icon: PackageCheck, keywords: 'релиз версия обновить скачать установки подписка объявления' },
 ] as const
 
 type SectionId = (typeof SECTIONS)[number]['id']
@@ -44,12 +47,14 @@ const SETTINGS = [
   { section: 'system', title: 'Счётчик в трее', keywords: 'непрочитанные значок' },
   { section: 'system', title: 'Тихие часы', keywords: 'уведомления тишина не беспокоить время' },
   { section: 'hotkeys', title: 'Глобальные сочетания', keywords: 'хоткеи комбинации' },
+  { section: 'updates', title: NEWS_TOGGLE_LABEL, keywords: 'Windows настройки новости объявления' },
 ] as const satisfies readonly { section: SectionId; title: string; keywords: string }[]
 
 export default function SettingsApp() {
   const desktop = isDesktopRuntime()
   const [status, setStatus] = useState('')
-  const [section, setSection] = useState<SectionId>('appearance')
+  const [section, setSection] = useState<SectionId>(() => new URLSearchParams(location.search).get('section') === 'updates'
+    ? 'updates' : 'appearance')
   const [focusRequest, setFocusRequest] = useState<{ label?: string }>()
   const content = useRef<HTMLDivElement>(null)
   const { security, refresh: refreshSecurity, unavailable: statusUnavailable } = useSecurityStatus()
@@ -58,13 +63,35 @@ export default function SettingsApp() {
   })
   const accounts = useAccountActions({ saving: saving || !ready, setPrefs, setStatus, onChanged: refreshSecurity })
   const { openCreator, openDeviceSettings } = useDesktopActions({ setStatus })
+  const updates = useProjectUpdates(desktop)
+  const { onProgress } = updates
   const { style, panelOpacity } = useSettingsPalette(prefs)
   const current = SECTIONS.find((item) => item.id === section)!
 
-  function navigate(id: SectionId, label?: string) {
+  const navigate = useCallback((id: SectionId, label?: string) => {
     setSection(id)
     setFocusRequest({ label })
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!desktop) return
+    let active = true
+    const listeners = [
+      listenForUpdateSettings(() => { if (active) navigate('updates') }),
+      listenForUpdateProgress((progress) => { if (active) onProgress(progress) }),
+    ]
+    const unlisten: Array<() => Promise<void>> = []
+    for (const listener of listeners) {
+      void listener.then((stop) => {
+        if (!active) return stop()
+        unlisten.push(stop)
+      }).catch(() => undefined)
+    }
+    return () => {
+      active = false
+      for (const stop of unlisten) void stop().catch(() => undefined)
+    }
+  }, [desktop, navigate, onProgress])
 
   useLayoutEffect(() => {
     if (!focusRequest || !content.current) return
@@ -90,6 +117,9 @@ export default function SettingsApp() {
     })),
   ]
   if (desktop) {
+    for (const [title, keywords] of [[UPDATE_CHECK_LABEL, 'проверить версия установщик'], [NEWS_REFRESH_LABEL, 'загрузить объявления']] as const) {
+      commands.push({ id: title, title, group: 'Настройки', keywords, run: () => navigate('updates', title) })
+    }
     for (const [action, title] of [['feed', 'Открыть ленту'], ['messages', 'Открыть сообщения'], ['unixplace', 'Открыть UnixPlace']] as const) {
       commands.push({
         id: action, title, group: 'Быстрые действия', keywords: action,
@@ -144,6 +174,10 @@ export default function SettingsApp() {
             {section === 'hotkeys' && <HotkeysSection prefs={prefs} security={security} onChange={update} />}
             {section === 'discord' && <DiscordSection prefs={prefs} onChange={update} />}
             {section === 'security' && <SecuritySection security={security} unavailable={statusUnavailable} onRefresh={refreshSecurity} />}
+            {section === 'updates' && <UpdatesSection desktop={desktop} installedVersion={security?.version}
+              installBlocked={!ready || dirty || saving || accounts.busy}
+              newsEnabled={prefs.newsEnabled} windowsNotifications={prefs.windowsNotifications}
+              onNewsEnabledChange={(value) => update('newsEnabled', value)} updates={updates} />}
           </div>
         </div>
 

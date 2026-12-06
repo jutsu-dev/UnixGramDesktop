@@ -20,5 +20,9 @@ if errorlevel 1 (
 )
 
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
+if /i "%~1"=="--signed" (
+  call npm run tauri:build -- --config src-tauri/tauri.release.conf.json -- --locked
+  exit /b
+)
 call npm run tauri:build -- -- --locked
 exit /b %errorlevel%

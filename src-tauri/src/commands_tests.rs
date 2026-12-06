@@ -8,17 +8,20 @@ use crate::config::SETTINGS_WINDOW_LABEL;
 
 /// The complete IPC contract. A command exists only if it is registered in
 /// lib.rs, declared in build.rs and granted in capabilities/settings.json.
-const COMMANDS: [&str; 10] = [
-    "desktop_preferences",
-    "desktop_save_preferences",
-    "desktop_add_account",
-    "desktop_switch_account",
-    "desktop_remove_account",
-    "desktop_quick_action",
-    "desktop_open_creator_profile",
-    "desktop_media_settings",
-    "desktop_security_status",
-    "discord_presence",
+const COMMANDS: &[(&str, &str)] = &[
+    ("commands", "desktop_preferences"),
+    ("commands", "desktop_save_preferences"),
+    ("commands", "desktop_add_account"),
+    ("commands", "desktop_switch_account"),
+    ("commands", "desktop_remove_account"),
+    ("commands", "desktop_quick_action"),
+    ("commands", "desktop_open_creator_profile"),
+    ("commands", "desktop_media_settings"),
+    ("commands", "desktop_security_status"),
+    ("commands", "discord_presence"),
+    ("updater", "desktop_check_update"),
+    ("updater", "desktop_install_update"),
+    ("news", "desktop_project_news"),
 ];
 
 #[test]
@@ -60,7 +63,7 @@ fn invoke_handler_registers_exactly_the_ipc_contract() {
         .collect::<Vec<_>>();
     let expected = COMMANDS
         .iter()
-        .map(|command| format!("commands::{command}"))
+        .map(|(module, command)| format!("{module}::{command}"))
         .collect::<Vec<_>>();
     assert_eq!(registered, expected);
 }
@@ -78,7 +81,11 @@ fn build_script_declares_exactly_the_ipc_contract() {
         .map(|entry| entry.trim().trim_matches('"'))
         .filter(|entry| !entry.is_empty())
         .collect::<Vec<_>>();
-    assert_eq!(declared, COMMANDS);
+    let expected = COMMANDS
+        .iter()
+        .map(|(_, command)| *command)
+        .collect::<Vec<_>>();
+    assert_eq!(declared, expected);
 }
 
 #[test]
@@ -104,7 +111,7 @@ fn only_the_local_settings_window_is_granted_the_commands() {
     expected.extend(
         COMMANDS
             .iter()
-            .map(|command| format!("allow-{}", command.replace('_', "-"))),
+            .map(|(_, command)| format!("allow-{}", command.replace('_', "-"))),
     );
     assert_eq!(permissions, expected);
 }

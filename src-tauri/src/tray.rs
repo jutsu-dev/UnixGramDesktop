@@ -17,10 +17,13 @@ use time::OffsetDateTime;
 
 use crate::{
     config::{DASHBOARD_URL, MESSAGES_URL},
-    preferences::{ClientPreferences, clock_minutes, load_preferences},
+    preferences::{
+        ClientPreferences, clock_minutes, load_preferences, load_preferences_for_update,
+    },
     state::AppState,
     windows::{
         navigate_active_account, show_active_account, show_market_window, show_settings_window,
+        show_updates_settings,
     },
 };
 
@@ -34,6 +37,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .text("messages", "Сообщения")
         .text("market", "UnixPlace")
         .text("settings", "Настройки клиента")
+        .text("updates-news", "Обновления и новости…")
         .separator()
         .text("quit", "Выйти")
         .build()?;
@@ -47,6 +51,7 @@ pub(crate) fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "messages" => navigate_active_account(app, MESSAGES_URL),
             "market" => show_market_window(app),
             "settings" => show_settings_window(app),
+            "updates-news" => show_updates_settings(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -272,6 +277,25 @@ pub(crate) fn desktop_notifications_allowed(preferences: &ClientPreferences) -> 
     })
 }
 
+pub(crate) fn project_news_notifications_allowed(preferences: &ClientPreferences) -> bool {
+    preferences.news_enabled && desktop_notifications_allowed(preferences)
+}
+
+/// Re-check the current settings just before requesting the Windows toast.
+pub(crate) fn show_project_announcement(app: &AppHandle, title: &str, body: &str) -> bool {
+    if !load_preferences_for_update(app)
+        .is_ok_and(|prefs| project_news_notifications_allowed(&prefs))
+    {
+        return false;
+    }
+    app.notification()
+        .builder()
+        .title(format!("UnixGram Desktop · {title}"))
+        .body(body)
+        .show()
+        .is_ok()
+}
+
 fn update_unread_for_window(app: &AppHandle, label: &str, title: &str) {
     let count = unread_from_title(title);
     let state = app.state::<AppState>();
@@ -305,6 +329,21 @@ fn update_unread_for_window(app: &AppHandle, label: &str, title: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_news_requires_both_notification_settings() {
+        assert!(project_news_notifications_allowed(
+            &ClientPreferences::default()
+        ));
+        for (news_enabled, windows_notifications) in [(true, false), (false, true), (false, false)]
+        {
+            assert!(!project_news_notifications_allowed(&ClientPreferences {
+                news_enabled,
+                windows_notifications,
+                ..ClientPreferences::default()
+            }));
+        }
+    }
 
     #[test]
     fn unread_badge_parser_is_bounded_and_ignores_normal_titles() {

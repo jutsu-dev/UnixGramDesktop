@@ -1,6 +1,6 @@
 [package]
 name = "unixgram-desktop"
-version = "2.0.0"
+version = "2.1.0"
 description = "Unofficial community Windows client for the UnixGram social network"
 authors = ["UnixGram History community"]
 license = "MIT"
@@ -22,6 +22,7 @@ keyring = "4.1"
 open = "5.3"
 # Health probe of the connection monitor; no cookies, uploads or redirects are needed.
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
@@ -29,5 +30,6 @@ tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
-time = { version = "0.3", features = ["local-offset"] }
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
+time = { version = "0.3", features = ["local-offset", "parsing"] }
 tokio = { version = "1", features = ["time"] }

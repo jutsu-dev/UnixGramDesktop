@@ -1,6 +1,6 @@
 # Сторонние компоненты
 
-Библиотеки, из которых собирается UnixGram Desktop, неофициальный клиент UnixGram для Windows (`x86_64-pc-windows-msvc`). Пакетов Rust: 310, пакетов npm: 5. Лицензии указаны так, как их объявили авторы пакетов.
+Библиотеки, из которых собирается UnixGram Desktop, неофициальный клиент UnixGram для Windows (`x86_64-pc-windows-msvc`). Пакетов Rust: 314, пакетов npm: 5. Лицензии указаны так, как их объявили авторы пакетов.
 
 В список не входят инструменты разработки (сборщик, линтер, тесты, Storybook), стандартная библиотека Rust, среда Microsoft Edge WebView2 и оболочка установщика NSIS. Текстов лицензий и строк об авторских правах в файле нет: они лежат в репозиториях пакетов.
 
@@ -16,8 +16,8 @@ npm run licenses:notices
 
 | Лицензия (SPDX) | Rust | npm | Всего |
 | --- | --- | --- | --- |
-| Apache-2.0 OR MIT | 190 | 1 | 191 |
-| MIT | 61 | 3 | 64 |
+| Apache-2.0 OR MIT | 193 | 1 | 194 |
+| MIT | 62 | 3 | 65 |
 | Unicode-3.0 | 18 | 0 | 18 |
 | MIT OR Unlicense | 10 | 0 | 10 |
 | Apache-2.0 OR MIT OR Zlib | 6 | 0 | 6 |
@@ -171,6 +171,7 @@ npm run licenses:notices
 | markup5ever | 0.39.0 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> |
 | memchr | 2.8.3 | Unlicense OR MIT | <https://github.com/BurntSushi/memchr> |
 | mime | 0.3.18 | MIT OR Apache-2.0 | <https://github.com/hyperium/mime> |
+| minisign-verify | 0.3.0 | MIT | <https://github.com/jedisct1/rust-minisign-verify> |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> |
 | mio | 1.2.5 | MIT | <https://github.com/tokio-rs/mio> |
@@ -270,11 +271,13 @@ npm run licenses:notices
 | tauri-plugin-global-shortcut | 2.4.1 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/plugins-workspace> |
 | tauri-plugin-notification | 2.8.1 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/plugins-workspace> |
 | tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/plugins-workspace> |
+| tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/plugins-workspace> |
 | tauri-runtime | 2.12.2 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/tauri> |
 | tauri-runtime-wry | 2.12.3 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/tauri> |
 | tauri-utils | 2.10.2 | Apache-2.0 OR MIT | <https://github.com/tauri-apps/tauri> |
 | tauri-winres | 0.3.7 | MIT | <https://github.com/tauri-apps/winres> |
 | tauri-winrt-notification | 0.8.1 | MIT OR Apache-2.0 | <https://github.com/tauri-apps/winrt-notification> |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 | <https://github.com/Stebalien/tempfile> |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | <https://github.com/servo/html5ever> |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> |
@@ -331,6 +334,7 @@ npm run licenses:notices
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |
 | windows-native-keyring-store | 1.1.0 | MIT OR Apache-2.0 | <https://github.com/open-source-cooperative/windows-native-keyring-store> |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |
+| windows-registry | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | <https://github.com/microsoft/windows-rs> |

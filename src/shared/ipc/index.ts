@@ -1,7 +1,12 @@
 export {
   addAccount,
+  checkDesktopUpdate,
+  installDesktopUpdate,
   isDesktopRuntime,
+  listenForUpdateProgress,
+  listenForUpdateSettings,
   loadPreferences,
+  loadProjectNews,
   loadSecurityStatus,
   openCreatorProfile,
   openMediaSettings,
@@ -14,10 +19,14 @@ export {
 export { DEFAULT_PREFERENCES, MAX_ACCOUNTS } from './defaults'
 export type {
   AccountProfile,
+  DesktopUpdate,
+  DesktopUpdateProgress,
   DiscordPresenceRequest,
   GlassMode,
   MediaDevice,
   Preferences,
+  ProjectAnnouncement,
+  ProjectNews,
   SecurityStatus,
   ShortcutAction,
 } from './types'

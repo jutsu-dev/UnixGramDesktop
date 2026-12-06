@@ -13,11 +13,13 @@ mod config;
 mod connectivity;
 mod discord;
 mod navigation;
+mod news;
 mod preferences;
 mod shortcuts;
 mod state;
 mod theme;
 mod tray;
+mod updater;
 mod webview;
 mod windows;
 
@@ -50,11 +52,14 @@ pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::default())
         .manage(accounts::StartupAccountFallback::default())
+        .manage(news::ProjectNews::default())
+        .manage(updater::InstallGate::default())
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             queue_startup_window(app, opens_settings(args));
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(navigation::plugin())
         .plugin(windows::layout_plugin())
@@ -64,6 +69,7 @@ pub fn run() {
             let preferences = preferences::load_preferences(app);
             let recovery_message = accounts::open_startup_account(app, &preferences)?;
             tray::build_tray(app)?;
+            news::start_announcements_monitor(app.clone());
             windows::apply_preferences(app, &preferences);
             shortcuts::sync_global_shortcuts(
                 app,
@@ -100,6 +106,9 @@ pub fn run() {
             commands::desktop_media_settings,
             commands::desktop_security_status,
             commands::discord_presence,
+            updater::desktop_check_update,
+            updater::desktop_install_update,
+            news::desktop_project_news,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

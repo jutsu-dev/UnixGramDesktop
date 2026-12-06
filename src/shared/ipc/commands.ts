@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import type { DiscordPresenceRequest, MediaDevice, Preferences, SecurityStatus } from './types'
+import { listen } from '@tauri-apps/api/event'
+import type { DesktopUpdate, DesktopUpdateProgress, DiscordPresenceRequest, MediaDevice, Preferences, ProjectNews, SecurityStatus } from './types'
 
 /**
  * The desktop IPC surface for the local settings window.
@@ -50,4 +51,29 @@ export function setDiscordPresence({ enabled, section, showSection }: DiscordPre
 
 export function runQuickAction(action: 'feed' | 'messages' | 'unixplace'): Promise<void> {
   return invoke<void>('desktop_quick_action', { action })
+}
+
+export function checkDesktopUpdate(): Promise<DesktopUpdate | null> {
+  return invoke<DesktopUpdate | null>('desktop_check_update')
+}
+
+export function installDesktopUpdate(expectedVersion: string): Promise<void> {
+  return invoke<void>('desktop_install_update', { expectedVersion })
+}
+
+export function loadProjectNews(): Promise<ProjectNews> {
+  return invoke<ProjectNews>('desktop_project_news')
+}
+
+async function listenInSettings<T>(event: 'desktop-open-updates' | 'desktop-update-progress', receive: (payload: T) => void) {
+  const stop = await listen<T>(event, ({ payload }) => receive(payload), { target: { kind: 'WebviewWindow', label: 'settings' } })
+  return async () => stop()
+}
+
+export function listenForUpdateSettings(open: () => void) {
+  return listenInSettings('desktop-open-updates', open)
+}
+
+export function listenForUpdateProgress(receive: (progress: DesktopUpdateProgress) => void) {
+  return listenInSettings('desktop-update-progress', receive)
 }

@@ -22,7 +22,7 @@ pub(crate) use account::{
     create_account_window, hide_account_windows, navigate_active_account, show_active_account,
 };
 pub(crate) use market::{show_market_url, show_market_window};
-pub(crate) use settings::show_settings_window;
+pub(crate) use settings::{show_settings_window, show_updates_settings};
 
 use crate::{
     accounts::{account_window_label, is_account_window, is_market_window},
@@ -65,7 +65,7 @@ pub(crate) fn load_window_layouts(app: &AppHandle) {
     }
 }
 
-fn save_window_layouts(app: &AppHandle) {
+pub(crate) fn save_window_layouts(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Ok(mut layouts) = state.window_layouts.lock() else {
         return;

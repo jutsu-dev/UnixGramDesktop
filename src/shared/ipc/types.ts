@@ -27,6 +27,7 @@ export type Preferences = {
   discordShowSection: boolean
   trayUnreadBadge: boolean
   windowsNotifications: boolean
+  newsEnabled: boolean
   quietHoursEnabled: boolean
   quietHoursStart: string
   quietHoursEnd: string
@@ -51,6 +52,28 @@ export type SecurityStatus = {
   expectedHotkeys: number
   unavailableHotkeys: string[]
   version: string
+}
+
+export type DesktopUpdate = {
+  currentVersion: string
+  version: string
+}
+
+export type DesktopUpdateProgress = {
+  downloadedBytes: number
+  totalBytes: number | null
+}
+
+export type ProjectAnnouncement = {
+  id: string
+  publishedAt: string
+  title: string
+  body: string
+}
+
+export type ProjectNews = {
+  items: ProjectAnnouncement[]
+  stale: boolean
 }
 
 /** Windows settings page opened by `desktop_media_settings`. */

@@ -18,6 +18,9 @@ const COMMANDS: &[&str] = &[
     "desktop_media_settings",
     "desktop_security_status",
     "discord_presence",
+    "desktop_check_update",
+    "desktop_install_update",
+    "desktop_project_news",
 ];
 
 fn main() {

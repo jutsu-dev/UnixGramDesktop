@@ -4,7 +4,10 @@ param(
     [string] $ArtifactDirectory,
 
     [Parameter(Mandatory)]
-    [string] $ReportPath
+    [string] $ReportPath,
+
+    [ValidateSet('1.3.4', '2.0.0')]
+    [string] $BaselineVersion = '1.3.4'
 )
 
 Set-StrictMode -Version Latest
@@ -22,9 +25,13 @@ if (
     throw 'The installer upgrade check requires a fresh x64 GitHub-hosted Windows runner.'
 }
 
-$oldVersion = '1.3.4'
-$oldSha256 = '49ea9aa220ea06929e09b3af764729e1aa475618c217c868f7620ae3f6e798ca'
-$oldUrl = 'https://github.com/jutsu-dev/UnixGramDesktop/releases/download/v1.3.4/UnixGram-Desktop-1.3.4-x64-setup.exe'
+$oldVersion = $BaselineVersion
+$knownBaselineHashes = @{
+    '1.3.4' = '49ea9aa220ea06929e09b3af764729e1aa475618c217c868f7620ae3f6e798ca'
+    '2.0.0' = 'bf7d478a11665435e4e4de4db8dfb2c8d772b00bc4a46620988067e26572be12'
+}
+$oldSha256 = $knownBaselineHashes[$oldVersion]
+$oldUrl = "https://github.com/jutsu-dev/UnixGramDesktop/releases/download/v$oldVersion/UnixGram-Desktop-$oldVersion-x64-setup.exe"
 $productName = 'UnixGram Desktop'
 $publisher = 'UnixGram History Community'
 $bundleId = 'com.unixgram.desktop.community'
@@ -91,10 +98,10 @@ if ($candidate.sha256 -notmatch '^[a-fA-F0-9]{64}$') {
 Assert-FileHash $candidateInstaller $candidate.sha256 'Candidate installer SHA-256'
 Assert-Equal (Get-Item -LiteralPath $candidateInstaller).VersionInfo.ProductVersion $candidate.version 'Candidate installer product version'
 
-$oldInstaller = Join-Path $env:RUNNER_TEMP 'UnixGram-Desktop-1.3.4-x64-setup.exe'
+$oldInstaller = Join-Path $env:RUNNER_TEMP "UnixGram-Desktop-$oldVersion-x64-setup.exe"
 Invoke-WebRequest -Uri $oldUrl -OutFile $oldInstaller -TimeoutSec 120
-Assert-FileHash $oldInstaller $oldSha256 'Published 1.3.4 SHA-256'
-Install-Bundle $oldInstaller @('/S', '/NS') 'Install published 1.3.4 silently'
+Assert-FileHash $oldInstaller $oldSha256 "Published $oldVersion SHA-256"
+Install-Bundle $oldInstaller @('/S', '/NS') "Install published $oldVersion silently"
 Assert-Installed $oldVersion
 
 $profileFolders = @(
@@ -111,8 +118,8 @@ for ($slot = 1; $slot -le $profileFolders.Count; $slot++) {
     Set-Content -LiteralPath $marker -Value "Synthetic slot $slot, GitHub run $env:GITHUB_RUN_ID" -Encoding utf8 -NoNewline
     $fixtureHashes[$marker] = (Get-FileHash -LiteralPath $marker -Algorithm SHA256).Hash
 }
-# Use the preferences schema from 1.3.4 and synthetic account slots.
-[ordered] @{
+# Preserve synthetic account slots and settings written before 2.1.
+$fixturePreferences = [ordered] @{
     theme = 'midnight'
     zoom = 1.2
     liquidGlass = $true
@@ -123,10 +130,17 @@ for ($slot = 1; $slot -le $profileFolders.Count; $slot++) {
         @{ id = 2; label = 'Synthetic second' }
         @{ id = 3; label = 'Synthetic third' }
     )
-} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $preferences -Encoding utf8
+}
+if ($oldVersion -eq '2.0.0') {
+    $fixturePreferences.shortcutOverrides = @{ settings = 'Ctrl+Shift+F8' }
+    $fixturePreferences.quietHoursEnabled = $true
+}
+$fixturePreferences | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $preferences -Encoding utf8
 $fixtureHashes[$preferences] = (Get-FileHash -LiteralPath $preferences -Algorithm SHA256).Hash
-# Tauri's NSIS update mode replaces application files in place and preserves app data.
-Install-Bundle $candidateInstaller @('/S', '/UPDATE', '/NS') 'Upgrade the existing installation silently'
+# Users of 2.0.0 start the installer directly. Retain the separate NSIS
+# updater-mode case for 1.3.4 to cover both ways of replacing the files.
+$upgradeSwitches = if ($oldVersion -eq '2.0.0') { @('/S', '/NS') } else { @('/S', '/UPDATE', '/NS') }
+Install-Bundle $candidateInstaller $upgradeSwitches "Upgrade from $oldVersion silently"
 Assert-Installed $candidate.version
 foreach ($fixture in $fixtureHashes.GetEnumerator()) {
     Assert-FileHash $fixture.Key $fixture.Value 'Synthetic profile or preferences SHA-256 after upgrade'
@@ -142,7 +156,7 @@ foreach ($fixture in $fixtureHashes.GetEnumerator()) {
     candidateVersion = $candidate.version
     candidateSha256 = $candidate.sha256
     installationMode = 'currentUser'
-    installerUpgradeSwitches = @('/S', '/UPDATE', '/NS')
+    installerUpgradeSwitches = $upgradeSwitches
     installLocationUnchanged = $true
     uninstallRegistrationUpdated = $true
     installedBinaryVersionVerified = $true

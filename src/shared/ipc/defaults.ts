@@ -25,6 +25,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   discordShowSection: false,
   trayUnreadBadge: true,
   windowsNotifications: true,
+  newsEnabled: true,
   quietHoursEnabled: false,
   quietHoursStart: '22:00',
   quietHoursEnd: '08:00',

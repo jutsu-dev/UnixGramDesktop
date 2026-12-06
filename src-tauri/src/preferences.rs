@@ -53,6 +53,7 @@ pub(crate) struct ClientPreferences {
     pub(crate) discord_show_section: bool,
     pub(crate) tray_unread_badge: bool,
     pub(crate) windows_notifications: bool,
+    pub(crate) news_enabled: bool,
     pub(crate) quiet_hours_enabled: bool,
     pub(crate) quiet_hours_start: String,
     pub(crate) quiet_hours_end: String,
@@ -83,6 +84,7 @@ impl Default for ClientPreferences {
             discord_show_section: false,
             tray_unread_badge: true,
             windows_notifications: true,
+            news_enabled: true,
             quiet_hours_enabled: false,
             quiet_hours_start: QUIET_HOURS_START.into(),
             quiet_hours_end: QUIET_HOURS_END.into(),
@@ -216,6 +218,15 @@ pub(crate) fn write_preferences(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn news_defaults_on_and_respects_saved_opt_out() {
+        let older: ClientPreferences = serde_json::from_str("{}").unwrap();
+        assert!(older.news_enabled);
+        let saved: ClientPreferences = serde_json::from_str(r#"{"newsEnabled":false}"#).unwrap();
+        assert!(!normalize_preferences(saved.clone()).news_enabled);
+        assert_eq!(serde_json::to_value(saved).unwrap()["newsEnabled"], false);
+    }
 
     // Saved choices survive while Rich Presence stays enabled by default for new users.
     #[test]

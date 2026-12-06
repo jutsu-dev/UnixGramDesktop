@@ -1,0 +1,48 @@
+.project-updates {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.project-update-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 0;
+}
+
+.project-update-versions dt,
+.project-update-note,
+.project-news-list time {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.project-update-versions dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-update-status:empty { margin: 0; }
+.project-update-error { color: var(--danger); }
+.project-update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.project-update-actions button { display: inline-flex; align-items: center; gap: 7px; }
+.project-update-actions .project-update-install,
+.project-update-dialog .project-update-install:last-child {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--selected);
+  font-weight: 650;
+}
+
+.project-update-progress { display: grid; gap: 5px; }
+.project-update-progress progress { display: block; width: 100%; height: 12px; accent-color: var(--accent); }
+.project-update-progress small { justify-self: end; font-variant-numeric: tabular-nums; }
+
+.project-news-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.project-news-list li { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.project-news-list h3 { font-size: 15px; }
+.project-news-list p { margin-top: 6px; white-space: pre-wrap; }

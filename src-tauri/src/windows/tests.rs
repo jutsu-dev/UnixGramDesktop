@@ -1,7 +1,10 @@
 // Kept in a sibling file on purpose: one test inspects the window builders as
 // text, and it must not be satisfied by its own assertions.
 
-use super::{fitted_window_size, settings::SETTINGS_PAGE};
+use super::{
+    fitted_window_size,
+    settings::{SETTINGS_PAGE, UPDATES_PAGE},
+};
 
 // The size is computed from the logical work area, so the taskbar and the DPI
 // factor are both accounted for.
@@ -57,8 +60,13 @@ fn account_windows_keep_their_hardening() {
 }
 
 #[test]
-fn settings_window_loads_the_bundled_page_without_a_query() {
+fn settings_window_loads_the_bundled_page_and_accepts_a_tray_route() {
     assert_eq!(SETTINGS_PAGE, "index.html");
+    let origin = tauri::Url::parse("http://tauri.localhost").unwrap();
+    let updates = origin.join(UPDATES_PAGE).unwrap();
+    assert_eq!(updates.origin(), origin.origin());
+    assert_eq!(updates.path(), "/index.html");
+    assert_eq!(updates.query(), Some("section=updates"));
     // The label ties the window to capabilities/settings.json, so pin the builder call itself
     // (an import of the constant must not satisfy this). Whitespace is normalised so the
     // check does not depend on formatting or line endings.
@@ -67,6 +75,6 @@ fn settings_window_loads_the_bundled_page_without_a_query() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(source.contains(
-        "WebviewWindowBuilder::new( app, SETTINGS_WINDOW_LABEL, WebviewUrl::App(SETTINGS_PAGE.into()), )"
+        "WebviewWindowBuilder::new(app, SETTINGS_WINDOW_LABEL, WebviewUrl::App(page.into()))"
     ));
 }

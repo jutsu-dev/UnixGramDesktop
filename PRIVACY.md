@@ -8,6 +8,7 @@ UnixGram Desktop открывает сайт в WebView2. Вход, перепи
 | --- | --- |
 | Настройки и заданные вами названия аккаунтов | `%APPDATA%\com.unixgram.desktop.community\client-preferences.json` |
 | Размеры и положение окон | `%APPDATA%\com.unixgram.desktop.community\window-layout.json` |
+| Идентификаторы и даты уже показанных объявлений | `%APPDATA%\com.unixgram.desktop.community\announcement-state.json` |
 | Cookie, локальное хранилище и кэш основного аккаунта | Профиль WebView2 в `%LOCALAPPDATA%\com.unixgram.desktop.community` |
 | Данные сайта для аккаунтов 2 и 3 | `%APPDATA%\com.unixgram.desktop.community\account-profiles\account-2` и `account-3` |
 
@@ -20,6 +21,7 @@ UnixGram Desktop открывает сайт в WebView2. Вход, перепи
 - Discord Rich Presence передаёт локальному клиенту Discord название приложения и, по выбору пользователя, название раздела. Функция включена при новой установке. Ваш выбор в настройках сохраняется при обновлении.
 - Уведомления Windows показывают число непрочитанных чатов, результат загрузки или восстановление связи. Они не содержат имён, текста сообщений и изображений.
 - Камеру и микрофон запрашивает сайт через WebView2. Desktop открывает настройки устройств Windows по вашей команде.
+- Обновления и публичные объявления загружаются напрямую с GitHub без cookie сайта и данных UnixGram-аккаунта. Локальная отметка о показе объявления на GitHub не отправляется.
 
 ## Удаление данных
 

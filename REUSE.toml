@@ -23,6 +23,7 @@ path = [
     "*.yml",
     ".github/**",
     ".storybook/**",
+    "news/**",
     "scripts/**",
     "src/**",
     "src-tauri/**",
