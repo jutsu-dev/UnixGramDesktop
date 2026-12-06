@@ -1,17 +1,57 @@
-# UnixGram Desktop
+<p align="center"><img src="src-tauri/icons/128x128.png" width="72" alt=""></p>
+<h1 align="center">UnixGram Desktop</h1>
+<p align="center">Неофициальный клиент UnixGram для Windows от сообщества UnixGram History.</p>
+<p align="center">
+  <a href="https://github.com/jutsu-dev/UnixGramDesktop/releases/latest"><strong>Скачать для Windows x64</strong></a> ·
+  <a href="#темы">Темы</a> ·
+  <a href="#аккаунты">Аккаунты</a> ·
+  <a href="https://github.com/jutsu-dev/UnixGramDesktop/releases">Все версии</a>
+</p>
 
-Неофициальный клиент [UnixGram](https://unixgram.com/) для Windows. Сделано в [UnixGram History](https://t.me/unixgramhistory).
+[![Окно настроек с Liquid Glass и открытым поиском команд](docs/images/settings-glass-2.0.0.png)](docs/images/settings-glass-2.0.0.png)
 
-[**Скачать 2.0 для Windows x64**](https://github.com/jutsu-dev/UnixGramDesktop/releases/download/v2.0.0/UnixGram-Desktop-2.0.0-x64-setup.exe) · [Что нового](https://github.com/jutsu-dev/UnixGramDesktop/releases/tag/v2.0.0)
+## Настройки и поиск
+
+Откройте настройки и нажмите `Ctrl+K`, чтобы найти нужный раздел. Тему можно примерить на примере чата и сохранить, когда она понравится.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/images/settings-light-2.0.0.png">
-  <img src="docs/images/settings-black-2.0.0.png" alt="Настройки UnixGram Desktop 2.0">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/settings-black-2.0.0.png">
+  <img src="docs/images/showcase/themes-demo.gif" alt="Переключение тем и поиск команд в настройках UnixGram Desktop 2.0">
 </picture>
 
-До трёх аккаунтов, темы Light и Black, UnixPlace в своём окне. `Ctrl+K` открывает поиск в настройках.
+## Темы
 
-[Установка](docs/INSTALL-WINDOWS.md) · [Сообщить об ошибке](https://github.com/jutsu-dev/UnixGramDesktop/issues/new/choose) · [MIT](LICENSE)
+Light и Black всегда наверху списка. В дополнительных темах есть ещё 11 вариантов. Liquid Glass добавляет прозрачность панелям и меню. Его можно выключить в любой теме.
+
+<table>
+  <tr><th>Light</th><th>Black</th></tr>
+  <tr>
+    <td><a href="docs/images/settings-light-2.0.0.png"><img src="docs/images/settings-light-2.0.0.png" width="460" alt="Настройки и предпросмотр чата в теме Light"></a></td>
+    <td><a href="docs/images/settings-black-2.0.0.png"><img src="docs/images/settings-black-2.0.0.png" width="460" alt="Настройки и предпросмотр чата в теме Black"></a></td>
+  </tr>
+</table>
+
+## Аккаунты
+
+Можно добавить до трёх аккаунтов. У каждого свой профиль и своя сессия. При переключении окна предыдущего аккаунта скрываются. UnixPlace открывается отдельно и использует профиль выбранного аккаунта.
+
+[![Раздел управления аккаунтами](docs/images/showcase/accounts.png)](docs/images/showcase/accounts.png)
+
+## Горячие клавиши и уведомления
+
+Поменяйте сочетания для открытия чатов, UnixPlace и настроек. Счётчик непрочитанных остаётся в трее. Тихие часы отключают всплывающие уведомления в выбранное время. Статус Discord можно отключить в настройках.
+
+<table>
+  <tr><th>Горячие клавиши</th><th>Уведомления</th></tr>
+  <tr>
+    <td><a href="docs/images/showcase/hotkeys.png"><img src="docs/images/showcase/hotkeys.png" width="460" alt="Назначения горячих клавиш"></a></td>
+    <td><a href="docs/images/showcase/notifications.png"><img src="docs/images/showcase/notifications.png" width="460" alt="Настройки уведомлений и тихих часов"></a></td>
+  </tr>
+</table>
+
+## Установка
+
+Нужны Windows 10 или 11 x64 и WebView2 Runtime. Скачайте установщик со [страницы 2.0](https://github.com/jutsu-dev/UnixGramDesktop/releases/tag/v2.0.0). При обновлении сначала выйдите из старой версии через трей. [Установка и помощь со входом](docs/INSTALL-WINDOWS.md)
 
 ## Сборка из исходного кода
 
@@ -30,3 +70,5 @@ npm run tauri:build:windows
 Установщик будет в `src-tauri/target/release/bundle/nsis`.
 
 </details>
+
+[UnixGram History](https://t.me/unixgramhistory) · [Сообщить об ошибке](https://github.com/jutsu-dev/UnixGramDesktop/issues/new/choose) · [История версий](CHANGELOG.md) · [Архитектура](docs/ARCHITECTURE.md) · [MIT](LICENSE)
