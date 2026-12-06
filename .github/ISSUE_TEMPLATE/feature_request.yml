@@ -1,49 +1,18 @@
 name: Предложение
-description: Новая функция или улучшение клиента UnixGram Desktop
-title: "[idea] "
+description: Предложение по UnixGram Desktop
 labels:
   - enhancement
 body:
-  - type: markdown
-    attributes:
-      value: |
-        UnixGram Desktop — неофициальный клиент. Ленту, сообщения, профили и подарки отдаёт сайт UnixGram, здесь они не меняются. Предложения принимаются по оболочке: окна, трей, темы, настройки, горячие клавиши, интеграции.
-  - type: input
-    id: summary
-    attributes:
-      label: Краткое описание
-      placeholder: Что добавить или изменить
-    validations:
-      required: true
-  - type: dropdown
-    id: section
-    attributes:
-      label: Область
-      options:
-        - Окна и навигация
-        - Настройки
-        - Темы оформления
-        - Аккаунты
-        - Трей и уведомления
-        - Горячие клавиши
-        - Discord Rich Presence
-        - Установщик
-        - Документация
-        - Другое
-    validations:
-      required: true
   - type: textarea
     id: problem
     attributes:
-      label: Решаемая проблема
-      description: Какую задачу пользователя решает предложение.
+      label: Что сейчас неудобно?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Предлагаемое поведение
-      placeholder: Сценарий глазами пользователя
+      label: Как это должно работать?
     validations:
       required: true
   - type: textarea

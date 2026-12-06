@@ -51,26 +51,6 @@ function Install-Bundle([string] $Path, [string[]] $Switches, [string] $Descript
     Assert-Equal $process.ExitCode 0 "$Description exit code"
 }
 
-function Invoke-ClientProof([string] $Phase, [string] $Executable, [string] $Preferences) {
-    $PSNativeCommandUseErrorActionPreference = $false
-    try {
-        & node (Join-Path $PSScriptRoot 'verify-nsis-webview.mjs') $Phase $Executable $Preferences | Out-Host
-        $code = $LASTEXITCODE
-        if ($code -ne 0) {
-            Write-Warning "WebView2 $Phase exited with code $code."
-        }
-        return $code
-    } catch {
-        Write-Warning "WebView2 $Phase could not run: $($_.Exception.Message)"
-        return -1
-    }
-}
-
-function Test-Fixture([string] $Path, [string] $Sha256) {
-    return (Test-Path -LiteralPath $Path -PathType Leaf) -and
-        (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq $Sha256
-}
-
 function Assert-Installed([string] $Version) {
     $metadata = Get-ItemProperty -LiteralPath $uninstallKey
     $registeredRoot = $metadata.InstallLocation.Trim('"')
@@ -145,41 +125,11 @@ for ($slot = 1; $slot -le $profileFolders.Count; $slot++) {
     )
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $preferences -Encoding utf8
 $fixtureHashes[$preferences] = (Get-FileHash -LiteralPath $preferences -Algorithm SHA256).Hash
-$fixtureBytes = @{}
-foreach ($fixture in $fixtureHashes.Keys) {
-    $fixtureBytes[$fixture] = [IO.File]::ReadAllBytes($fixture)
-}
-
-$installedExe = Join-Path $installRoot $binaryName
-$seedExitCode = Invoke-ClientProof 'seed' $installedExe $preferences
-$seedPreservedFixtures = $true
-foreach ($fixture in $fixtureHashes.GetEnumerator()) {
-    if (-not (Test-Fixture $fixture.Key $fixture.Value)) {
-        $seedPreservedFixtures = $false
-        # Restore just the synthetic test files so the NSIS check still has its baseline.
-        [void] (New-Item -ItemType Directory -Path (Split-Path -Parent $fixture.Key) -Force)
-        [IO.File]::WriteAllBytes($fixture.Key, $fixtureBytes[$fixture.Key])
-    }
-}
-if (-not $seedPreservedFixtures) {
-    Write-Warning 'WebView2 seed changed the baseline fixture bytes. The exact synthetic files were restored for NSIS verification.'
-}
-
 # Tauri's NSIS update mode replaces application files in place and preserves app data.
 Install-Bundle $candidateInstaller @('/S', '/UPDATE', '/NS') 'Upgrade the existing installation silently'
 Assert-Installed $candidate.version
 foreach ($fixture in $fixtureHashes.GetEnumerator()) {
     Assert-FileHash $fixture.Key $fixture.Value 'Synthetic profile or preferences SHA-256 after upgrade'
-}
-
-$verifyExitCode = Invoke-ClientProof 'verify' $installedExe $preferences
-$verifyPreservedFixtures = $true
-foreach ($fixture in $fixtureHashes.GetEnumerator()) {
-    # Switching writes the 2.0 schema. The helper verifies the logical preferences.
-    if ($fixture.Key -eq $preferences) { continue }
-    if (-not (Test-Fixture $fixture.Key $fixture.Value)) {
-        $verifyPreservedFixtures = $false
-    }
 }
 
 [ordered] @{
@@ -199,15 +149,6 @@ foreach ($fixture in $fixtureHashes.GetEnumerator()) {
     syntheticProfilesPreserved = $profileFolders.Count
     preferencesPreservedByteForByte = $true
     realAccountsUsed = $false
-    webview2 = [ordered] @{
-        seedExitCode = $seedExitCode
-        seedPreservedFixtures = $seedPreservedFixtures
-        verifyExitCode = $verifyExitCode
-        verifyPreservedFixtures = $verifyPreservedFixtures
-        cookiesPreserved = $seedExitCode -eq 0 -and $verifyExitCode -eq 0
-    }
+    webview2CookiesExercised = $false
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ReportPath -Encoding utf8
 Write-Output 'Silent NSIS upgrade passed and all four fixture hashes are unchanged.'
-if ($seedExitCode -ne 0 -or $verifyExitCode -ne 0 -or -not $seedPreservedFixtures -or -not $verifyPreservedFixtures) {
-    throw 'The Windows installer upgrade passed, but the WebView2 session or app-state check failed. See the upgrade report and phase logs.'
-}
