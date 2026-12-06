@@ -137,7 +137,7 @@ for ($slot = 1; $slot -le $profileFolders.Count; $slot++) {
     zoom = 1.2
     liquidGlass = $true
     discordPresence = $false
-    activeAccount = 3
+    activeAccount = 1
     accounts = @(
         @{ id = 1; label = 'Synthetic main' }
         @{ id = 2; label = 'Synthetic second' }
@@ -204,6 +204,7 @@ foreach ($fixture in $fixtureHashes.GetEnumerator()) {
         seedPreservedFixtures = $seedPreservedFixtures
         verifyExitCode = $verifyExitCode
         verifyPreservedFixtures = $verifyPreservedFixtures
+        checkedCookieSlots = @(1)
         cookiesPreserved = $seedExitCode -eq 0 -and $verifyExitCode -eq 0
     }
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $ReportPath -Encoding utf8

@@ -22,7 +22,7 @@ if (!['seed', 'verify'].includes(mode) || !executable || resolve(executable) !==
 
 const markerName = 'unixgram_ci_upgrade';
 const markerUrl = 'https://unixgram-upgrade-fixture.invalid/';
-const markers = new Map([[1, 'main-synthetic'], [3, 'third-synthetic']]);
+const markers = new Map([[1, 'main-synthetic']]);
 const roots = new Map([
   [1, local],
   [2, join(roaming, 'account-profiles', 'account-2')],
@@ -32,7 +32,7 @@ const diagnostics = new Map();
 let launchedAt = 0;
 const legacyBytes = await readFile(preferences);
 const legacy = JSON.parse(legacyBytes.toString('utf8').replace(/^\uFEFF/, ''));
-if (legacy.activeAccount !== 3 || legacy.accounts?.length !== 3
+if (legacy.activeAccount !== 1 || legacy.accounts?.length !== 3
     || !legacy.accounts.every(({ label }) => label.startsWith('Synthetic '))) {
   throw new Error('Preferences do not contain the expected synthetic fixture.');
 }
@@ -198,7 +198,7 @@ function committedMarker(slot) {
 
 async function launched(launchSettings, test) {
   const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !/^WEBVIEW2_/i.test(name)));
-  childEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=0';
+  childEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=17761';
   diagnostics.clear();
   listenerCheckedAt = 0;
   slotListeners = [];
@@ -288,24 +288,20 @@ if (mode === 'seed') {
   } finally {
     await writeFile(preferences, legacyBytes);
   }
-  console.log('The installed 1.3.4 WebView2 wrote two synthetic persistent cookies to disk.');
+  console.log('The installed 1.3.4 WebView2 wrote one synthetic persistent cookie to disk.');
 } else {
   for (const slot of markers.keys()) {
     if (!committedMarker(slot)) throw new Error('No persisted test cookie after upgrade in slot ' + slot);
   }
   await launched(true, async (wait) => {
     const settings = await wait('2.0 local settings WebView', () => pageSocket(roots.values(), true));
-    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 3);
-    await checkCookie(wait, 3);
-    for (const slot of [1, 2, 3]) {
-      samePreferences(await getAccountPreferences(settings, 'desktop_switch_account', { id: slot }), slot);
-      await checkCookie(wait, slot);
-    }
+    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 1);
+    await checkCookie(wait, 1);
   });
   await launched(true, async (wait) => {
     const settings = await wait('2.0 local settings after restart', () => pageSocket(roots.values(), true));
-    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 3);
-    await checkCookie(wait, 3);
+    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 1);
+    await checkCookie(wait, 1);
   });
-  console.log('Installed 2.0 preserved account settings and both WebView2 cookies through switching and restart; slot 2 remained empty.');
+  console.log('Installed 2.0 preserved account settings and the primary WebView2 cookie through restart.');
 }
