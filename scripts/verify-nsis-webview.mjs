@@ -86,12 +86,52 @@ async function findPorts(root) {
   return ports;
 }
 
+let listenerCheckedAt = 0;
+let slotListeners = [];
+function browserListeners(root) {
+  if (Date.now() - listenerCheckedAt > 2500) {
+    listenerCheckedAt = Date.now();
+    const script = `
+      $roots = $env:UNIXGRAM_TEST_ROOTS | ConvertFrom-Json
+      $listeners = Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -ErrorAction SilentlyContinue
+      $browsers = @(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'")
+      $owned = foreach ($browser in $browsers) {
+        $match = [regex]::Match($browser.CommandLine, '--user-data-dir=(?:"([^"]+)"|([^" ]+))')
+        if (!$match.Success) { continue }
+        $path = $match.Groups[1].Value + $match.Groups[2].Value
+        foreach ($root in $roots) {
+          if ($path -eq $root -or $path -eq (Join-Path $root "EBWebView")) {
+            $ports = @($listeners | Where-Object OwningProcess -eq $browser.ProcessId | ForEach-Object LocalPort)
+            [pscustomobject]@{ root=$root; pid=$browser.ProcessId; ports=$ports }
+          }
+        }
+      }
+      ConvertTo-Json -InputObject @($owned) -Compress
+    `;
+    try {
+      slotListeners = JSON.parse(execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+        env: { ...env, UNIXGRAM_TEST_ROOTS: JSON.stringify([...roots.values()]) },
+        encoding: 'utf8', windowsHide: true, timeout: 5000,
+      }));
+    } catch {
+      slotListeners = [];
+    }
+  }
+  return slotListeners.filter((record) => record.root === root).flatMap((record) => record.ports);
+}
+
 async function pageSocket(rootsToSearch, localSettings) {
   const checked = new Set();
   let offlinePage = null;
   for (const root of rootsToSearch) {
     const ports = await findPorts(root);
-    if (!ports.size) diagnostics.set(root, { profile: root, state: 'DevToolsActivePort not found' });
+    if (!ports.size) {
+      for (const port of browserListeners(root)) ports.add(port);
+    }
+    if (!ports.size) {
+      const browserPids = slotListeners.filter((record) => record.root === root).map((record) => record.pid);
+      diagnostics.set(root, { profile: root, state: 'DevTools listener not found', browserPids });
+    }
     for (const port of ports) {
       if (checked.has(port)) continue;
       checked.add(port);
@@ -160,6 +200,8 @@ async function launched(launchSettings, test) {
   const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !/^WEBVIEW2_/i.test(name)));
   childEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=0';
   diagnostics.clear();
+  listenerCheckedAt = 0;
+  slotListeners = [];
   launchedAt = Date.now();
   const client = spawn(executable, launchSettings ? ['--settings'] : [], {
     cwd: dirname(executable), env: childEnv, stdio: ['ignore', 'ignore', 'pipe'],
