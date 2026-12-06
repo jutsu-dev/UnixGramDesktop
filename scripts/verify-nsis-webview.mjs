@@ -140,6 +140,7 @@ async function launched(launchSettings, test) {
     client.once('exit', resolveExit);
     client.once('error', resolveExit);
   });
+  let cleanupFailed = false;
   try {
     await new Promise((resolveSpawn, reject) => {
       client.once('spawn', resolveSpawn);
@@ -161,12 +162,11 @@ async function launched(launchSettings, test) {
         client.kill();
       }
     }
-    await Promise.race([exited, sleep(10_000)]);
-    if (client.pid && client.exitCode === null && client.signalCode === null) {
-      throw new Error('Installed test process did not stop');
-    }
+    await Promise.race([exited, sleep(10_000, undefined, { ref: false })]);
+    cleanupFailed = Boolean(client.pid && client.exitCode === null && client.signalCode === null);
     await sleep(3000);
   }
+  if (cleanupFailed) throw new Error('Installed test process did not stop');
 }
 
 async function checkCookie(wait, slot) {

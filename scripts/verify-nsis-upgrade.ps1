@@ -175,6 +175,8 @@ foreach ($fixture in $fixtureHashes.GetEnumerator()) {
 $verifyExitCode = Invoke-ClientProof 'verify' $installedExe $preferences
 $verifyPreservedFixtures = $true
 foreach ($fixture in $fixtureHashes.GetEnumerator()) {
+    # Switching writes the 2.0 schema. The helper verifies the logical preferences.
+    if ($fixture.Key -eq $preferences) { continue }
     if (-not (Test-Fixture $fixture.Key $fixture.Value)) {
         $verifyPreservedFixtures = $false
     }
