@@ -1,27 +1,11 @@
 # Управление проектом
 
-> [!NOTE]
-> UnixGram Desktop — неофициальный клиент сообщества, с командой UnixGram не связан.
+UnixGram Desktop развивает сообщество UnixGram History. Владелец репозитория [jutsu-dev](https://github.com/jutsu-dev) сопровождает проект, принимает изменения и выпускает версии. [.github/CODEOWNERS](.github/CODEOWNERS)
 
-## Кто ведёт проект
-
-Проект ведёт сообщество UnixGram History. Сопровождающий один: владелец репозитория [jutsu-dev](https://github.com/jutsu-dev). Он же указан владельцем кода в [.github/CODEOWNERS](.github/CODEOWNERS).
-
-Правообладатель в [LICENSE](LICENSE) — «UnixGram History contributors». Условия для вклада: [CONTRIBUTING.md](CONTRIBUTING.md#лицензия).
-
-## Решения
-
-- Сопровождающий вносит изменения в `main` сам.
-- Изменения других участников приходят запросами на слияние в `main`. Порядок описан в [CONTRIBUTING.md](CONTRIBUTING.md).
-- Каждый запрос проходит workflow [Release quality](.github/workflows/release-quality.yml).
-- Принимает или отклоняет запрос сопровождающий.
-- Переход на новую основную версию зависимости сначала обсуждается в отдельной задаче.
-- Отчёты об уязвимостях разбирает сопровождающий по [SECURITY.md](SECURITY.md).
-- Жалобы на поведение разбирает сопровождающий по [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Участники отправляют запросы на слияние в `main`. Их проверяет [Release quality](.github/workflows/release-quality.yml). Переход зависимости на новую основную версию сначала обсуждается в отдельной задаче. Условия вклада описаны в [CONTRIBUTING.md](CONTRIBUTING.md) и [LICENSE](LICENSE).
 
 ## Выпуски
 
-- Выпуск готовит сопровождающий из `main` по [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md). Номер версии меняет только он.
-- Версия получает тег `vX.Y.Z`. Установщик и `SHA256SUMS.txt` публикуются в [GitHub Releases](https://github.com/jutsu-dev/UnixGramDesktop/releases).
-- Исправления выходят только для последней опубликованной версии.
-- Изменения записываются в [CHANGELOG.md](CHANGELOG.md), заметки о выпусках лежат в [docs/releases/](docs/releases/).
+Сопровождающий меняет номер версии, ставит тег `vX.Y.Z` на выпуск из `main` и публикует установщик с `SHA256SUMS.txt`. Исправления выходят для последней опубликованной версии. [Чек-лист выпуска](docs/RELEASE-CHECKLIST.md) · [История изменений](CHANGELOG.md) · [GitHub Releases](https://github.com/jutsu-dev/UnixGramDesktop/releases)
+
+Сопровождающий также разбирает [сообщения об уязвимостях](SECURITY.md) и жалобы по [кодексу поведения](CODE_OF_CONDUCT.md).
