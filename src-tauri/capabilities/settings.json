@@ -10,6 +10,7 @@
     "allow-desktop-add-account",
     "allow-desktop-switch-account",
     "allow-desktop-remove-account",
+    "allow-desktop-quick-action",
     "allow-desktop-open-creator-profile",
     "allow-desktop-media-settings",
     "allow-desktop-security-status",

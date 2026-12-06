@@ -13,7 +13,7 @@ use crate::{
     discord::update_active_section,
     preferences::load_preferences,
     state::AppState,
-    tray::refresh_tray_status,
+    tray::{desktop_notifications_allowed, refresh_tray_from_state},
     webview::RECOVERY_SCRIPT,
 };
 
@@ -60,13 +60,9 @@ pub(crate) fn start_connection_monitor(app: AppHandle) {
                     .fetch_add(1, Ordering::Relaxed)
                     .saturating_add(1)
             };
-            let total = state
-                .unread_by_window
-                .lock()
-                .ok()
-                .map(|counts| counts.values().copied().sum::<u32>())
-                .unwrap_or(0);
-            refresh_tray_status(&app, total);
+            if online != was_online {
+                refresh_tray_from_state(&app);
+            }
             let preferences = load_preferences(&app);
             if let Some(window) =
                 app.get_webview_window(&account_window_label(preferences.active_account))
@@ -83,7 +79,7 @@ pub(crate) fn start_connection_monitor(app: AppHandle) {
                         let _ = window.eval(RECOVERY_SCRIPT);
                     }
                 }
-                if preferences.windows_notifications {
+                if desktop_notifications_allowed(&preferences) {
                     let _ = app
                         .notification()
                         .builder()

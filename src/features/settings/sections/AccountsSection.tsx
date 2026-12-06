@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { LockKeyhole, Trash2, UserPlus, Users } from 'lucide-react'
 import { MAX_ACCOUNTS, type AccountProfile } from '../../../shared/ipc'
 import { SettingsSection } from '../components/SettingsSection'
@@ -28,6 +29,19 @@ export function AccountsSection({
   onRemove,
   onOpenCreatorProfile,
 }: AccountsSectionProps) {
+  const [target, setTarget] = useState<AccountProfile>()
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    if (target && !dialog.current?.open) dialog.current?.showModal()
+  }, [target])
+
+  function confirm() {
+    if (!target) return
+    dialog.current?.close()
+    onRemove(target.id)
+  }
+
   return (
     <SettingsSection icon={Users} title="Аккаунты" description="До трёх аккаунтов">
       <div className="account-list" aria-label="Подключённые аккаунты">
@@ -54,7 +68,7 @@ export function AccountsSection({
                 disabled={!isDesktopRuntime}
                 aria-label={isPrimary ? 'Сменить основной аккаунт' : `Удалить ${account.label}`}
                 title={isPrimary ? 'Сменить аккаунт' : 'Удалить аккаунт'}
-                onClick={() => onRemove(account.id)}
+                onClick={() => setTarget(account)}
               >
                 <Trash2 size={16} />
               </button>
@@ -91,6 +105,17 @@ export function AccountsSection({
         </button>
       </div>
 
+      <dialog ref={dialog} className="confirm-dialog" role="alertdialog" aria-labelledby="account-confirm-title"
+        onClose={() => setTarget(undefined)}>
+        <form method="dialog">
+          <h3 id="account-confirm-title">{target?.id === PRIMARY_ACCOUNT_ID ? 'Сбросить вход' : 'Удалить локальный профиль'}</h3>
+          <p>Профиль «{target?.label}» будет отключён в этом клиенте. Для входа потребуется снова авторизоваться.</p>
+          <div className="confirm-actions">
+            <button type="submit" autoFocus>Отменить</button>
+            <button type="button" onClick={confirm}>{target?.id === PRIMARY_ACCOUNT_ID ? 'Сбросить вход' : 'Удалить профиль'}</button>
+          </div>
+        </form>
+      </dialog>
       <p className="privacy-note">
         <LockKeyhole size={15} /> cookie и пароли не записываются в настройки и не попадают в установщик.
       </p>

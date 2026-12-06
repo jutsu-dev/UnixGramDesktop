@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-quick-action"
+description = "Enables the desktop_quick_action command without any pre-configured scope."
+commands.allow = ["desktop_quick_action"]
+
+[[permission]]
+identifier = "deny-desktop-quick-action"
+description = "Denies the desktop_quick_action command without any pre-configured scope."
+commands.deny = ["desktop_quick_action"]

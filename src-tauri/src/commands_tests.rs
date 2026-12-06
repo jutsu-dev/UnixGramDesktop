@@ -3,22 +3,42 @@
 
 use serde_json::Value;
 
-use super::media_settings_uri;
+use super::{QuickAction, media_settings_uri};
 use crate::config::SETTINGS_WINDOW_LABEL;
 
 /// The complete IPC contract. A command exists only if it is registered in
 /// lib.rs, declared in build.rs and granted in capabilities/settings.json.
-const COMMANDS: [&str; 9] = [
+const COMMANDS: [&str; 10] = [
     "desktop_preferences",
     "desktop_save_preferences",
     "desktop_add_account",
     "desktop_switch_account",
     "desktop_remove_account",
+    "desktop_quick_action",
     "desktop_open_creator_profile",
     "desktop_media_settings",
     "desktop_security_status",
     "discord_presence",
 ];
+
+#[test]
+fn quick_action_accepts_only_the_three_named_destinations() {
+    let decode = |action: &str| serde_json::from_value::<QuickAction>(action.into());
+    assert!(matches!(decode("feed"), Ok(QuickAction::Feed)));
+    assert!(matches!(decode("messages"), Ok(QuickAction::Messages)));
+    assert!(matches!(decode("unixplace"), Ok(QuickAction::UnixPlace)));
+    for rejected in [
+        "",
+        "UnixPlace",
+        "messages ",
+        "/dashboard/messages",
+        "https://unixgram.com/dashboard/messages",
+        "https://example.com/",
+    ] {
+        assert!(decode(rejected).is_err(), "{rejected}");
+    }
+    assert!(serde_json::from_value::<QuickAction>(serde_json::json!({"action": "feed"})).is_err());
+}
 
 fn capability() -> Value {
     serde_json::from_str(include_str!("../capabilities/settings.json"))

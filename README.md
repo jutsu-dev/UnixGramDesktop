@@ -35,14 +35,14 @@
 
 <table>
   <tr>
-    <td align="center"><img alt="Настройки, тема Mexican Pink" src="docs/images/settings-mexican-pink-1.3.4.png" width="270"><br><sub>Mexican Pink</sub></td>
-    <td align="center"><img alt="Настройки, тема Daylight" src="docs/images/settings-daylight-1.3.3.png" width="270"><br><sub>Daylight</sub></td>
-    <td align="center"><img alt="Настройки, тема Lucifer" src="docs/images/settings-lucifer-1.3.3.png" width="270"><br><sub>Lucifer</sub></td>
+    <td align="center"><img alt="Настройки UnixGram Desktop 2.0, Black" src="docs/images/settings-black-2.0.0.png" width="270"><br><sub>Black</sub></td>
+    <td align="center"><img alt="Настройки UnixGram Desktop 2.0, Light" src="docs/images/settings-light-2.0.0.png" width="270"><br><sub>Light</sub></td>
+    <td align="center"><img alt="Настройки UnixGram Desktop 2.0, Liquid Glass" src="docs/images/settings-glass-2.0.0.png" width="270"><br><sub>Liquid Glass</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <img alt="13 тем: UnixGram, Midnight, OLED, Graphite, Aurora, Daylight, Lucifer, by basaltes, Soft Honey, Ocean, Rose, Forest, Mexican Pink" src="docs/images/readme/palette.svg" width="100%">
+  <img alt="13 тем: UnixGram, Midnight, Black, Graphite, Aurora, Light, Lucifer, by basaltes, Soft Honey, Ocean, Rose, Forest, Mexican Pink" src="docs/images/readme/palette.svg" width="100%">
 </p>
 
 ## Возможности
@@ -56,12 +56,13 @@
 
 | Возможность | Описание |
 | --- | --- |
-| Темы | 13 тем: UnixGram, Midnight, OLED, Graphite, Aurora, Daylight, Lucifer, by basaltes, Soft Honey, Ocean, Rose, Forest, Mexican Pink. Режим Liquid Glass. |
+| Темы | Основные Light и Black, 11 дополнительных тем, Liquid Glass и живой предпросмотр чата. |
+| Настройки | Категории, поиск и палитра действий Ctrl+K, сохранение черновика при смене раздела. |
 | Аккаунты | До трёх, у каждого свой профиль WebView2. |
 | Трей | Быстрые переходы и счётчик непрочитанных чатов на значке. |
-| Горячие клавиши | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1…4</kbd> и <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>U/M/G/S</kbd>, работают глобально. |
+| Горячие клавиши | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1…4</kbd> и <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>U/M/G/S</kbd>. Основные сочетания можно переназначить. |
 | Окна | UnixGram и UnixPlace в окнах WebView2. Закрытие окна сворачивает приложение в трей. |
-| Уведомления | Число непрочитанных, загрузка файла, восстановление связи. Без текста сообщений и имён. |
+| Уведомления | Число непрочитанных, загрузка файла, восстановление связи. Тихие часы. Без текста сообщений и имён. |
 | Чтение | Размер текста в чатах, меньше анимаций, плавная прокрутка, подчёркивание ссылок. |
 | Окно | Полный экран, «поверх остальных окон», масштаб 80–140 %. |
 | Discord | Статус Rich Presence, по желанию с названием раздела. Отключается. |
@@ -93,7 +94,7 @@
 ```powershell
 git clone https://github.com/jutsu-dev/UnixGramDesktop.git
 cd UnixGramDesktop
-npm ci
+npm ci --ignore-scripts
 npm run tauri:build:windows   # установщик в src-tauri\target\release\bundle\nsis
 npm run tauri:dev             # запуск для разработки
 ```

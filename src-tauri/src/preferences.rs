@@ -1,12 +1,17 @@
 //! The persisted client preferences: model, normalisation and atomic storage.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    io::{ErrorKind, Write},
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::{
     config::{MAX_ACCOUNTS, PRIMARY_ACCOUNT_ID},
+    shortcuts::ShortcutOverrides,
     theme::{DEFAULT_THEME, is_known_theme},
 };
 
@@ -48,8 +53,12 @@ pub(crate) struct ClientPreferences {
     pub(crate) discord_show_section: bool,
     pub(crate) tray_unread_badge: bool,
     pub(crate) windows_notifications: bool,
+    pub(crate) quiet_hours_enabled: bool,
+    pub(crate) quiet_hours_start: String,
+    pub(crate) quiet_hours_end: String,
     pub(crate) reconnect_enabled: bool,
     pub(crate) global_hotkeys: bool,
+    pub(crate) shortcut_overrides: ShortcutOverrides,
     pub(crate) active_account: u8,
     pub(crate) accounts: Vec<AccountProfile>,
 }
@@ -57,7 +66,7 @@ pub(crate) struct ClientPreferences {
 impl Default for ClientPreferences {
     fn default() -> Self {
         Self {
-            theme: DEFAULT_THEME.to_string(),
+            theme: "oled".to_string(),
             liquid_glass: false,
             glass_strength: 0.72,
             glass_mode: "frosted".to_string(),
@@ -74,8 +83,12 @@ impl Default for ClientPreferences {
             discord_show_section: false,
             tray_unread_badge: true,
             windows_notifications: true,
+            quiet_hours_enabled: false,
+            quiet_hours_start: QUIET_HOURS_START.into(),
+            quiet_hours_end: QUIET_HOURS_END.into(),
             reconnect_enabled: true,
             global_hotkeys: true,
+            shortcut_overrides: ShortcutOverrides::default(),
             active_account: PRIMARY_ACCOUNT_ID,
             accounts: vec![AccountProfile::primary()],
         }
@@ -92,12 +105,21 @@ fn preferences_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn load_preferences(app: &AppHandle) -> ClientPreferences {
-    let preferences = preferences_path(app)
-        .ok()
-        .and_then(|path| fs::read_to_string(path).ok())
-        .and_then(|contents| serde_json::from_str(&contents).ok())
-        .unwrap_or_default();
-    normalize_preferences(preferences)
+    load_preferences_for_update(app).unwrap_or_default()
+}
+
+pub(crate) fn load_preferences_for_update(app: &AppHandle) -> Result<ClientPreferences, String> {
+    read_preferences(&preferences_path(app)?)
+}
+
+fn read_preferences(path: &Path) -> Result<ClientPreferences, String> {
+    match fs::read_to_string(path) {
+        Ok(contents) => serde_json::from_str(&contents)
+            .map(normalize_preferences)
+            .map_err(|_| "файл настроек повреждён".to_string()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(ClientPreferences::default()),
+        Err(_) => Err("не удалось прочитать файл настроек".to_string()),
+    }
 }
 
 /// Label stored for an account: trimmed, free of control characters and at
@@ -116,9 +138,30 @@ pub(crate) fn clean_account_label(id: u8, label: &str) -> String {
     }
 }
 
+const QUIET_HOURS_START: &str = "22:00";
+const QUIET_HOURS_END: &str = "08:00";
+
+pub(crate) fn clock_minutes(value: &str) -> Option<u32> {
+    let [h1, h2, b':', m1, m2] = value.as_bytes() else {
+        return None;
+    };
+    if ![h1, h2, m1, m2].into_iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let hours = u32::from((h1 - b'0') * 10 + (h2 - b'0'));
+    let minutes = u32::from((m1 - b'0') * 10 + (m2 - b'0'));
+    (hours < 24 && minutes < 60).then_some(hours * 60 + minutes)
+}
+
 pub(crate) fn normalize_preferences(mut preferences: ClientPreferences) -> ClientPreferences {
     if !is_known_theme(&preferences.theme) {
         preferences.theme = DEFAULT_THEME.to_string();
+    }
+    if clock_minutes(&preferences.quiet_hours_start).is_none() {
+        preferences.quiet_hours_start = QUIET_HOURS_START.into();
+    }
+    if clock_minutes(&preferences.quiet_hours_end).is_none() {
+        preferences.quiet_hours_end = QUIET_HOURS_END.into();
     }
     preferences.zoom = preferences.zoom.clamp(0.8, 1.4);
     preferences.glass_strength = preferences.glass_strength.clamp(0.58, 0.90);
@@ -151,7 +194,8 @@ pub(crate) fn normalize_preferences(mut preferences: ClientPreferences) -> Clien
     preferences
 }
 
-/// Writes to a temporary file first so a crash never leaves a truncated file.
+/// Replaces the settings only after the complete temporary file is flushed.
+/// Callers hold the preferences transaction lock for the entire update.
 pub(crate) fn write_preferences(
     app: &AppHandle,
     preferences: &ClientPreferences,
@@ -160,7 +204,12 @@ pub(crate) fn write_preferences(
         .map_err(|_| "не удалось сохранить настройки".to_string())?;
     let path = preferences_path(app)?;
     let temporary = path.with_extension("json.tmp");
-    fs::write(&temporary, serialized).map_err(|_| "не удалось сохранить настройки".to_string())?;
+    let mut file = fs::File::create(&temporary)
+        .map_err(|_| "не удалось создать временный файл настроек".to_string())?;
+    file.write_all(serialized.as_bytes())
+        .and_then(|()| file.sync_all())
+        .map_err(|_| "не удалось сохранить настройки".to_string())?;
+    drop(file);
     fs::rename(&temporary, &path).map_err(|_| "не удалось применить настройки".to_string())
 }
 
@@ -188,6 +237,18 @@ mod tests {
         assert_eq!(encoded["discordPresence"], false);
         assert_eq!(encoded["smoothScroll"], true);
         assert_eq!(encoded["underlineLinks"], true);
+    }
+
+    #[test]
+    fn new_install_uses_oled_and_preserves_known_legacy_themes() {
+        assert_eq!(ClientPreferences::default().theme, "oled");
+        for theme in ["native", "light", "mexican-pink"] {
+            let stored: ClientPreferences = serde_json::from_value(serde_json::json!({
+                "theme": theme,
+            }))
+            .unwrap();
+            assert_eq!(normalize_preferences(stored).theme, theme);
+        }
     }
 
     #[test]

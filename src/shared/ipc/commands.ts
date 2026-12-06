@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { DiscordPresenceRequest, MediaDevice, Preferences, SecurityStatus } from './types'
 
 /**
- * The complete IPC surface of the desktop shell: nine commands.
+ * The desktop IPC surface for the local settings window.
  * Nothing outside this module calls `invoke` directly.
  */
 
@@ -46,4 +46,8 @@ export function loadSecurityStatus(): Promise<SecurityStatus> {
 /** Resolves with a short human-readable connection state. */
 export function setDiscordPresence({ enabled, section, showSection }: DiscordPresenceRequest): Promise<string> {
   return invoke<string>('discord_presence', { enabled, section, showSection })
+}
+
+export function runQuickAction(action: 'feed' | 'messages' | 'unixplace'): Promise<void> {
+  return invoke<void>('desktop_quick_action', { action })
 }

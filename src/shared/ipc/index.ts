@@ -6,6 +6,7 @@ export {
   openCreatorProfile,
   openMediaSettings,
   removeAccount,
+  runQuickAction,
   savePreferences,
   setDiscordPresence,
   switchAccount,
@@ -18,4 +19,5 @@ export type {
   MediaDevice,
   Preferences,
   SecurityStatus,
+  ShortcutAction,
 } from './types'

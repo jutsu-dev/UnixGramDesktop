@@ -7,6 +7,8 @@ export type AccountProfile = {
   label: string
 }
 
+export type ShortcutAction = 'focus' | 'messages' | 'unixplace' | 'settings'
+
 export type Preferences = {
   theme: string
   liquidGlass: boolean
@@ -25,8 +27,12 @@ export type Preferences = {
   discordShowSection: boolean
   trayUnreadBadge: boolean
   windowsNotifications: boolean
+  quietHoursEnabled: boolean
+  quietHoursStart: string
+  quietHoursEnd: string
   reconnectEnabled: boolean
   globalHotkeys: boolean
+  shortcutOverrides: Partial<Record<ShortcutAction, string | null>>
   activeAccount: number
   accounts: AccountProfile[]
 }

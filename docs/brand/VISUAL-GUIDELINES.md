@@ -11,9 +11,12 @@
 | Файл | Назначение |
 | --- | --- |
 | [`docs/images/app-main.png`](../images/app-main.png) | Окно приложения с лентой UnixGram. Используется в README. |
-| [`docs/images/settings-mexican-pink-1.3.4.png`](../images/settings-mexican-pink-1.3.4.png) | Окно настроек с темой Mexican Pink, версия 1.3.4. Используется в README. |
-| [`docs/images/settings-daylight-1.3.3.png`](../images/settings-daylight-1.3.3.png) | Окно настроек с темой Daylight, версия 1.3.3. Используется в README. |
-| [`docs/images/settings-lucifer-1.3.3.png`](../images/settings-lucifer-1.3.3.png) | Окно настроек с темой Lucifer, версия 1.3.3. Используется в README. |
+| [`docs/images/settings-mexican-pink-1.3.4.png`](../images/settings-mexican-pink-1.3.4.png) | Окно настроек с темой Mexican Pink, версия 1.3.4. Снимок предыдущей версии. |
+| [`docs/images/settings-daylight-1.3.3.png`](../images/settings-daylight-1.3.3.png) | Окно настроек с темой Daylight, версия 1.3.3. Снимок предыдущей версии. |
+| [`docs/images/settings-lucifer-1.3.3.png`](../images/settings-lucifer-1.3.3.png) | Окно настроек с темой Lucifer, версия 1.3.3. Снимок предыдущей версии. |
+| [`docs/images/settings-black-2.0.0.png`](../images/settings-black-2.0.0.png) | Настройки 2.0, Black. |
+| [`docs/images/settings-light-2.0.0.png`](../images/settings-light-2.0.0.png) | Настройки 2.0, Light. |
+| [`docs/images/settings-glass-2.0.0.png`](../images/settings-glass-2.0.0.png) | Настройки 2.0, Liquid Glass и палитра команд. |
 | [`docs/images/readme/`](../images/readme/) | Графика README: обложка, кнопка загрузки, полоса тем, плитки возможностей, чертёж архитектуры, карточки лицензий, разделитель. У обложки и чертежа есть светлый и тёмный варианты. |
 | [`docs/images/app-discord.png`](../images/app-discord.png) | Окно настроек с разделами «Окно» и «Discord», версия 1.3.0. |
 | [`docs/images/github-hero.png`](../images/github-hero.png) | Обложка проекта. Заметки о выпусках 1.3.0 и 1.3.1 ссылались на неё по адресу в ветке `main`, поэтому путь к файлу не меняется. |

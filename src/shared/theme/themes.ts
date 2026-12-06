@@ -19,10 +19,10 @@ export const DEFAULT_THEME_ID = 'native'
 export const themes: readonly Theme[] = [
   { id: 'native', title: 'UnixGram', accent: '#6e5fe4', note: 'без изменений' },
   { id: 'midnight', title: 'Midnight', accent: '#a097ff', note: 'сине-чёрная' },
-  { id: 'oled', title: 'OLED', accent: '#000000', note: 'чистый чёрный' },
+  { id: 'oled', title: 'Black', accent: '#000000', note: 'чистый чёрный' },
   { id: 'graphite', title: 'Graphite', accent: '#b3bdce', note: 'серая' },
   { id: 'aurora', title: 'Aurora', accent: '#71dab5', note: 'зелёная' },
-  { id: 'light', title: 'Daylight', accent: '#5948c7', note: 'светлая' },
+  { id: 'light', title: 'Light', accent: '#5948c7', note: 'светлая' },
   { id: 'lucifer', title: 'Lucifer', accent: '#e78a9d', note: 'в честь @Lucifer' },
   { id: 'basaltes', title: 'by basaltes', accent: '#bb97ff', note: 'фиолетово-чёрная' },
   { id: 'honey', title: 'Soft Honey', accent: '#dfc171', note: 'тёплая жёлтая' },

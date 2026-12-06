@@ -20,5 +20,5 @@ if errorlevel 1 (
 )
 
 set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
-call npm run tauri:build
+call npm run tauri:build -- -- --locked
 exit /b %errorlevel%

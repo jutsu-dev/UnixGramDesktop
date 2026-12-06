@@ -12,7 +12,7 @@
 
 ## Автоматические проверки
 
-- [ ] `npm ci`
+- [ ] `npm ci --ignore-scripts`
 - [ ] `npm run lint`
 - [ ] `npm run typecheck`
 - [ ] `npm run build`
@@ -20,7 +20,7 @@
 - [ ] `npm run tauri:check:windows`
 - [ ] `npm run tauri:test:windows`
 - [ ] `npm run test:native-e2e`
-- [ ] `npm audit --audit-level=high`
+- [ ] `npm run audit:dependencies` (включает npm и OSV, выполняется до сборки установщика)
 - [ ] `node scripts/third-party-notices.mjs --check`
 - [ ] `gitleaks detect --no-git --source src --redact`
 - [ ] `gitleaks detect --no-git --source src-tauri/src --redact`
@@ -45,7 +45,7 @@ Get-FileHash -Algorithm SHA256 ".\artifacts\releases\current\UnixGram-Desktop-X.
 
 ### SBOM
 
-SBOM в формате CycloneDX формируется на коммите выпуска после `npm ci`:
+SBOM в формате CycloneDX формируется на коммите выпуска после `npm ci --ignore-scripts`:
 
 ```powershell
 trivy fs --format cyclonedx --output artifacts\security\sbom.cdx.json .

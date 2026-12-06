@@ -27,6 +27,16 @@ export function SystemSection({ prefs, onChange }: SystemSectionProps) {
         note="Без текста сообщений и имён"
         onChange={(value) => onChange('windowsNotifications', value)}
       />
+      <Toggle checked={prefs.quietHoursEnabled} label="Тихие часы"
+        note="Приостанавливают уведомления клиента по местному времени"
+        onChange={(value) => onChange('quietHoursEnabled', value)} />
+      {prefs.quietHoursEnabled && <div className="time-settings">
+        <label>Начало <input type="time" value={prefs.quietHoursStart}
+          onChange={(event) => { if (event.target.value) onChange('quietHoursStart', event.target.value) }} /></label>
+        <label>Конец <input type="time" value={prefs.quietHoursEnd}
+          onChange={(event) => { if (event.target.value) onChange('quietHoursEnd', event.target.value) }} /></label>
+        {prefs.quietHoursStart === prefs.quietHoursEnd && <small>При одинаковом времени уведомления не приглушаются.</small>}
+      </div>}
       <Toggle
         checked={prefs.reconnectEnabled}
         label="Переподключаться при обрыве"

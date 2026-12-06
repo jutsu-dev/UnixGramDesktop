@@ -12,6 +12,29 @@ fn only_account_windows_close_to_tray() {
 }
 
 #[test]
+fn account_switch_hides_both_window_types_for_inactive_slots() {
+    assert_eq!(
+        inactive_window_labels(3).collect::<Vec<_>>(),
+        ["main", "unixplace", "account-2", "unixplace-2"]
+    );
+    assert_eq!(
+        inactive_window_labels(1).collect::<Vec<_>>(),
+        ["account-2", "unixplace-2", "account-3", "unixplace-3"]
+    );
+}
+
+#[test]
+fn temporary_startup_fallback_only_changes_the_unavailable_slot() {
+    let fallback = StartupAccountFallback::default();
+    assert_eq!(fallback.select(3), 3);
+    fallback.set_unavailable(3);
+    assert_eq!(fallback.select(3), PRIMARY_ACCOUNT_ID);
+    assert_eq!(fallback.select(2), 2);
+    fallback.set_unavailable(0);
+    assert_eq!(fallback.select(3), 3);
+}
+
+#[test]
 fn window_labels_map_to_account_slots_and_back() {
     assert_eq!(account_window_label(1), "main");
     assert_eq!(account_window_label(3), "account-3");
@@ -79,4 +102,41 @@ fn account_slots_can_be_added_reused_and_reset_without_hidden_following() {
     assert!(source.contains("purge_legacy_keyring_session(id)"));
     assert!(source.contains("clear_all_browsing_data"));
     assert!(source.contains("prepare_unused_account_slot(app, id).await"));
+}
+
+#[test]
+fn profile_rollback_preserves_data_and_refuses_an_occupied_slot() {
+    let diagnostics = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../diagnostics");
+    fs::create_dir_all(&diagnostics).unwrap();
+    let scratch = diagnostics.join(format!(
+        "profile-rollback-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&scratch).unwrap();
+    let original = scratch.join("account-2");
+    fs::create_dir(&original).unwrap();
+    fs::write(original.join("fixture"), "synthetic profile").unwrap();
+
+    let detached =
+        tauri::async_runtime::block_on(detach_account_profile_directory(original.clone(), 2))
+            .unwrap()
+            .unwrap();
+    fs::create_dir(&original).unwrap();
+    assert!(detached.restore().is_err());
+    assert!(detached.detached.join("fixture").is_file());
+    fs::remove_dir(&original).unwrap();
+
+    detached.restore().unwrap();
+    assert_eq!(
+        fs::read_to_string(original.join("fixture")).unwrap(),
+        "synthetic profile"
+    );
+    assert!(!detached.detached.exists());
+    fs::remove_file(original.join("fixture")).unwrap();
+    fs::remove_dir(&original).unwrap();
+    fs::remove_dir(&scratch).unwrap();
 }

@@ -7,11 +7,11 @@ use tauri::{AppHandle, Manager, Url, plugin::TauriPlugin};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 use crate::{
-    accounts::{account_window_label, is_account_window, is_market_window, source_account_id},
+    accounts::{active_account_id, is_account_window, is_market_window, source_account_id},
     config::{UNIXGRAM_HOST, UNIXGRAM_WWW_HOST, UNIXPLACE_HOST},
     discord::update_active_section,
     state::AppState,
-    windows::show_market_url,
+    windows::{navigate_active_account, show_market_url},
 };
 
 /// Where a URL is allowed to go.
@@ -148,41 +148,45 @@ pub(crate) fn handle_popup(app: &AppHandle, label: &str, url: Url) {
     }
 }
 
+fn cross_window_destination(label: &str, target: &Destination) -> bool {
+    (is_account_window(label) && *target == Destination::Unixplace)
+        || (is_market_window(label) && *target == Destination::Unixgram)
+}
+
+fn queue_slot_navigation(app: &AppHandle, label: &str, url: Url, target: Destination) {
+    let app = app.clone();
+    let account_id = source_account_id(label);
+    // Let WebView2 finish the current navigation callback before creating or showing a window.
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let _transaction = state.preferences_transaction.lock().await;
+        if active_account_id(&app) != account_id {
+            return;
+        }
+        match target {
+            Destination::Unixplace => show_market_url(&app, account_id, &url),
+            Destination::Unixgram => navigate_active_account(&app, url.as_str()),
+            Destination::External | Destination::Blocked => {}
+        }
+    });
+}
+
 /// The plugin that enforces the policy for every navigation in every webview.
 pub(crate) fn plugin() -> TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::<tauri::Wry, ()>::new("unixgram-navigation")
         .on_navigation(|webview, url| {
-            if is_account_window(webview.label()) && is_unixplace_url(url) {
-                show_market_url(
-                    webview.app_handle(),
-                    source_account_id(webview.label()),
-                    url,
-                );
+            let target = destination(url);
+            if cross_window_destination(webview.label(), &target) {
+                queue_slot_navigation(webview.app_handle(), webview.label(), url.clone(), target);
                 return false;
             }
-            if is_account_window(webview.label()) && validate_unixgram_url(url.as_str()).is_err() {
+            let service_window =
+                is_account_window(webview.label()) || is_market_window(webview.label());
+            if service_window && matches!(target, Destination::External | Destination::Blocked) {
                 confirm_browser_link(webview.app_handle(), webview.label(), url);
                 return false;
             }
-            if is_market_window(webview.label()) && !is_unixplace_url(url) {
-                if destination(url) == Destination::Unixgram {
-                    if let Some(window) =
-                        webview
-                            .app_handle()
-                            .get_webview_window(&account_window_label(source_account_id(
-                                webview.label(),
-                            )))
-                    {
-                        let _ = window.navigate(url.clone());
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    }
-                    return false;
-                }
-                confirm_browser_link(webview.app_handle(), webview.label(), url);
-                return false;
-            }
-            if is_account_window(webview.label()) || is_market_window(webview.label()) {
+            if service_window {
                 update_active_section(webview.app_handle(), url);
             }
             true
@@ -193,6 +197,34 @@ pub(crate) fn plugin() -> TauriPlugin<tauri::Wry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_cross_service_navigation_goes_to_another_window() {
+        assert!(cross_window_destination(
+            "account-2",
+            &Destination::Unixplace
+        ));
+        assert!(cross_window_destination(
+            "unixplace-2",
+            &Destination::Unixgram
+        ));
+        assert!(!cross_window_destination(
+            "account-2",
+            &Destination::Unixgram
+        ));
+        assert!(!cross_window_destination(
+            "unixplace-2",
+            &Destination::Unixplace
+        ));
+        assert!(!cross_window_destination(
+            "account-2",
+            &Destination::External
+        ));
+        assert!(!cross_window_destination(
+            "settings",
+            &Destination::Unixgram
+        ));
+    }
 
     // Bot and payment links must leave the application; lookalike hosts,
     // credentials, other ports and non-HTTPS schemes are never loaded.

@@ -1,67 +1,80 @@
+import { useState, type KeyboardEvent } from 'react'
 import { Keyboard } from 'lucide-react'
-import type { Preferences, SecurityStatus } from '../../../shared/ipc'
+import type { Preferences, SecurityStatus, ShortcutAction } from '../../../shared/ipc'
 import { SettingsSection } from '../components/SettingsSection'
 import { Toggle } from '../components/Toggle'
 import type { UpdatePreference } from '../hooks/usePreferences'
 
-const SHORTCUTS: readonly { keys: readonly string[]; action: string }[] = [
-  { keys: ['Ctrl', 'Shift', '1'], action: 'Открыть UnixGram' },
-  { keys: ['Ctrl', 'Shift', '2'], action: 'Сообщения' },
-  { keys: ['Ctrl', 'Shift', '3'], action: 'UnixPlace' },
-  { keys: ['Ctrl', 'Shift', '4'], action: 'Настройки' },
+const SHORTCUTS: readonly { id: ShortcutAction; primary: string; legacy: string; title: string }[] = [
+  { id: 'focus', primary: 'Ctrl+Shift+1', legacy: 'Ctrl+Alt+U', title: 'Открыть UnixGram' },
+  { id: 'messages', primary: 'Ctrl+Shift+2', legacy: 'Ctrl+Alt+M', title: 'Сообщения' },
+  { id: 'unixplace', primary: 'Ctrl+Shift+3', legacy: 'Ctrl+Alt+G', title: 'UnixPlace' },
+  { id: 'settings', primary: 'Ctrl+Shift+4', legacy: 'Ctrl+Alt+S', title: 'Настройки' },
 ]
 
-/** Whether the hotkeys are registered with Windows. */
-function registrationSummary(enabled: boolean, security: SecurityStatus | null): string {
-  if (!enabled) return 'сочетания выключены'
-  if (security?.globalHotkeys) {
-    return `${security.registeredHotkeys} из ${security.expectedHotkeys} сочетаний зарегистрированы`
-  }
-  return 'не удалось зарегистрировать сочетания'
+function capture(event: KeyboardEvent<HTMLInputElement>) {
+  const match = /^(?:Key([A-Z])|Digit([0-9])|(F(?:[1-9]|1[0-2])))$/.exec(event.code)
+  if (!match || !(event.ctrlKey || event.altKey || event.metaKey)) return
+  const key = match.slice(1).find(Boolean)
+  const modifiers = [
+    event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Super',
+  ].filter(Boolean)
+  return [...modifiers, key].join('+')
 }
 
-/** Names the combinations another program already holds; empty when there are none. */
-function unavailableSuffix(security: SecurityStatus | null): string {
-  const unavailable = security?.unavailableHotkeys
-  return unavailable?.length ? ` · заняты: ${unavailable.join(', ')}` : ''
-}
-
-type HotkeysSectionProps = {
+export function HotkeysSection({ prefs, security, onChange }: {
   prefs: Preferences
-  /** `null` in the browser preview and until the first status arrives. */
   security: SecurityStatus | null
   onChange: UpdatePreference
-}
+}) {
+  const [message, setMessage] = useState('')
+  const overrides = prefs.shortcutOverrides ?? {}
 
-export function HotkeysSection({ prefs, security, onChange }: HotkeysSectionProps) {
-  return (
-    <SettingsSection
-      icon={Keyboard}
-      title="Горячие клавиши"
-      description="работают, даже когда клиент свёрнут в трей"
-    >
-      <Toggle
-        checked={prefs.globalHotkeys}
-        label="Глобальные сочетания"
-        note="можно выключить одним переключателем"
-        onChange={(value) => onChange('globalHotkeys', value)}
-      />
-      <div className="shortcut-list" aria-label="Сочетания клавиш">
-        {SHORTCUTS.map(({ keys, action }) => (
-          <span key={action}>
-            {keys.map((key) => (
-              <kbd key={key}>{key}</kbd>
-            ))}
-            <b>{action}</b>
-          </span>
-        ))}
-      </div>
-      <p className="shortcut-status" aria-live="polite">
-        {/* Two expressions, hence two text nodes: joining them changes how the line is rasterised. */}
-        {registrationSummary(prefs.globalHotkeys, security)}
-        {unavailableSuffix(security)}
-      </p>
-      <p className="shortcut-legacy">Ctrl + Alt + U/M/G/S сохранены как дополнительные сочетания.</p>
-    </SettingsSection>
-  )
+  function change(action: ShortcutAction, binding: string | null) {
+    onChange('shortcutOverrides', { ...overrides, [action]: binding })
+  }
+
+  function record(event: KeyboardEvent<HTMLInputElement>, action: ShortcutAction) {
+    if (event.key === 'Tab' || event.key === 'Escape') return
+    event.preventDefault()
+    const binding = capture(event)
+    if (!binding) {
+      setMessage('Нажмите Ctrl, Alt или Win вместе с буквой, цифрой либо F1–F12.')
+      return
+    }
+    if (binding === 'Ctrl+K' || binding === 'Super+K') {
+      setMessage('Это сочетание открывает поиск и команды.')
+      return
+    }
+    const conflict = SHORTCUTS.find((entry) => entry.id !== action &&
+      [overrides[entry.id] || entry.primary, entry.legacy].includes(binding))
+    if (conflict) {
+      setMessage(`Это сочетание уже назначено: ${conflict.title}.`)
+      return
+    }
+    change(action, binding)
+    setMessage('Сочетание записано. Примените изменения.')
+  }
+
+  let registration = 'Регистрация сочетаний проверяется после применения.'
+  if (security?.unavailableHotkeys.length) registration = `Заняты: ${security.unavailableHotkeys.join(', ')}`
+  else if (security) registration = `Зарегистрировано ${security.registeredHotkeys} из ${security.expectedHotkeys}`
+
+  return <SettingsSection icon={Keyboard} title="Сочетания Windows"
+    description="Поставьте фокус на поле и нажмите новое сочетание.">
+    <Toggle checked={prefs.globalHotkeys} label="Глобальные сочетания" onChange={(value) => onChange('globalHotkeys', value)} />
+    <div className="shortcut-editor" aria-label="Сочетания клавиш">
+      {SHORTCUTS.map((entry) => (
+        <div className="shortcut-edit-row" key={entry.id}>
+          <label htmlFor={`shortcut-${entry.id}`}>{entry.title}</label>
+          <input id={`shortcut-${entry.id}`} type="text" readOnly aria-label={`Сочетание: ${entry.title}`}
+            value={overrides[entry.id] || entry.primary} onKeyDown={(event) => record(event, entry.id)} />
+          <button type="button" disabled={!overrides[entry.id]}
+            aria-label={`Сбросить сочетание: ${entry.title}`} onClick={() => { change(entry.id, null); setMessage('Восстановлено исходное сочетание.') }}>Сбросить</button>
+        </div>
+      ))}
+    </div>
+    <p className="shortcut-status" role="status">{message || (prefs.globalHotkeys ? registration : 'Глобальные сочетания выключены.')}</p>
+    <p className="shortcut-legacy">Дополнительные сочетания Ctrl + Alt + U/M/G/S остаются доступны.</p>
+  </SettingsSection>
 }

@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "desktop_add_account",
     "desktop_switch_account",
     "desktop_remove_account",
+    "desktop_quick_action",
     "desktop_open_creator_profile",
     "desktop_media_settings",
     "desktop_security_status",

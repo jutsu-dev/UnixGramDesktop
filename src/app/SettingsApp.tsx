@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Bell, ChevronRight, Gamepad2, Keyboard, MessageSquare, Monitor, Palette, ShieldCheck, Users } from 'lucide-react'
 import { ApplyButton } from '../features/settings/components/ApplyButton'
+import { CommandPalette, type CommandEntry } from '../features/settings/components/CommandPalette'
 import { glassAttribute } from '../features/settings/glass'
 import { useAccountActions } from '../features/settings/hooks/useAccountActions'
 import { useDesktopActions } from '../features/settings/hooks/useDesktopActions'
-import { useKeyboardScrolling } from '../features/settings/hooks/useKeyboardScrolling'
 import { usePreferences } from '../features/settings/hooks/usePreferences'
 import { useSecurityStatus } from '../features/settings/hooks/useSecurityStatus'
 import { useSettingsPalette } from '../features/settings/hooks/useSettingsPalette'
@@ -17,82 +17,143 @@ import { HotkeysSection } from '../features/settings/sections/HotkeysSection'
 import { SecuritySection } from '../features/settings/sections/SecuritySection'
 import { SystemSection } from '../features/settings/sections/SystemSection'
 import { WindowSection } from '../features/settings/sections/WindowSection'
-import { isDesktopRuntime as detectDesktopRuntime } from '../shared/ipc'
+import { isDesktopRuntime, runQuickAction } from '../shared/ipc'
 import '../styles/settings.css'
 
-/**
- * The settings window: the only page the desktop shell bundles.
- *
- * Edits change a local draft and are previewed immediately; they reach the Rust process only when
- * "apply" is pressed. In a plain browser the page still renders as a read-only preview.
- */
-export default function SettingsApp() {
-  const isDesktopRuntime = detectDesktopRuntime()
-  const [status, setStatus] = useState('')
+const SECTIONS = [
+  { id: 'appearance', title: 'Оформление', icon: Palette, keywords: 'темы светлая чёрная цвет стекло liquid glass' },
+  { id: 'chats', title: 'Чаты', icon: MessageSquare, keywords: 'чтение текст анимации ссылки прокрутка' },
+  { id: 'accounts', title: 'Аккаунты', icon: Users, keywords: 'профиль выбор слот сессия вход' },
+  { id: 'system', title: 'Уведомления', icon: Bell, keywords: 'трей непрочитанные без звука связь система' },
+  { id: 'window', title: 'Окно и устройства', icon: Monitor, keywords: 'размер полный экран звук звонки' },
+  { id: 'hotkeys', title: 'Горячие клавиши', icon: Keyboard, keywords: 'клавиатура шорткаты сочетания' },
+  { id: 'discord', title: 'Discord', icon: Gamepad2, keywords: 'интеграции присутствие rich presence' },
+  { id: 'security', title: 'Приватность', icon: ShieldCheck, keywords: 'безопасность статус диагностика разрешённые сайты версия' },
+] as const
 
-  const { prefs, setPrefs, update, save, saving } = usePreferences({
-    setStatus,
-    onSaved: () => refreshSecurity(),
+type SectionId = (typeof SECTIONS)[number]['id']
+
+const SETTINGS = [
+  { section: 'appearance', title: 'Liquid Glass', keywords: 'стекло прозрачность размытие' },
+  { section: 'chats', title: 'Компактный текст', keywords: 'плотность размер' },
+  { section: 'chats', title: 'Меньше анимаций', keywords: 'движение доступность' },
+  { section: 'window', title: 'Масштаб', keywords: 'zoom размер окно' },
+  { section: 'window', title: 'Микрофон', keywords: 'звонок разрешение звук' },
+  { section: 'system', title: 'Уведомления Windows', keywords: 'звук тишина уведомить' },
+  { section: 'system', title: 'Переподключаться при обрыве', keywords: 'интернет восстановление сеть' },
+  { section: 'system', title: 'Счётчик в трее', keywords: 'непрочитанные значок' },
+  { section: 'system', title: 'Тихие часы', keywords: 'уведомления тишина не беспокоить время' },
+  { section: 'hotkeys', title: 'Глобальные сочетания', keywords: 'хоткеи комбинации' },
+] as const satisfies readonly { section: SectionId; title: string; keywords: string }[]
+
+export default function SettingsApp() {
+  const desktop = isDesktopRuntime()
+  const [status, setStatus] = useState('')
+  const [section, setSection] = useState<SectionId>('appearance')
+  const [focusRequest, setFocusRequest] = useState<{ label?: string }>()
+  const content = useRef<HTMLDivElement>(null)
+  const { security, refresh: refreshSecurity, unavailable: statusUnavailable } = useSecurityStatus()
+  const { prefs, setPrefs, update, save, reset, dirty, saving, ready } = usePreferences({
+    setStatus, onSaved: refreshSecurity,
   })
-  const { security, refresh: refreshSecurity } = useSecurityStatus()
-  const accounts = useAccountActions({ saving, setPrefs, setStatus, onChanged: refreshSecurity })
+  const accounts = useAccountActions({ saving: saving || !ready, setPrefs, setStatus, onChanged: refreshSecurity })
   const { openCreator, openDeviceSettings } = useDesktopActions({ setStatus })
   const { style, panelOpacity } = useSettingsPalette(prefs)
-  useKeyboardScrolling('.settings-app')
+  const current = SECTIONS.find((item) => item.id === section)!
 
-  const applyButton = (
-    <ApplyButton
-      isDesktopRuntime={isDesktopRuntime}
-      busy={saving || accounts.busy}
-      onApply={() => void save()}
-    />
-  )
+  function navigate(id: SectionId, label?: string) {
+    setSection(id)
+    setFocusRequest({ label })
+  }
+
+  useLayoutEffect(() => {
+    if (!focusRequest || !content.current) return
+    const scope = content.current
+    scope.scrollTop = 0
+    const target = focusRequest.label && Array.from(scope.querySelectorAll<HTMLElement>('input, button'))
+      .find((element) => (element.getAttribute('aria-label') ?? element.textContent?.trim()) === focusRequest.label)
+    if (target) {
+      target.focus()
+    } else {
+      scope.querySelector<HTMLElement>('#settings-page-title')?.focus()
+    }
+  }, [focusRequest])
+
+  const commands: CommandEntry[] = [
+    ...SECTIONS.map((item) => ({
+      id: item.id, title: item.title, group: 'Разделы', keywords: item.keywords,
+      run: () => navigate(item.id),
+    })),
+    ...SETTINGS.map((item) => ({
+      id: item.title, title: item.title, group: 'Настройки', keywords: item.keywords,
+      run: () => navigate(item.section, item.title),
+    })),
+  ]
+  if (desktop) {
+    for (const [action, title] of [['feed', 'Открыть ленту'], ['messages', 'Открыть сообщения'], ['unixplace', 'Открыть UnixPlace']] as const) {
+      commands.push({
+        id: action, title, group: 'Быстрые действия', keywords: action,
+        run: () => void runQuickAction(action).catch(() => setStatus('Не удалось открыть раздел')),
+      })
+    }
+    for (const item of prefs.accounts) {
+      commands.push({
+        id: `account-${item.id}`, title: `Открыть профиль «${item.label}»`, group: 'Быстрые действия',
+        keywords: 'аккаунт слот', run: () => void accounts.switchTo(item.id),
+      })
+    }
+  }
 
   return (
-    <main
-      className="settings-app"
-      style={style}
-      data-theme={prefs.theme}
-      data-glass={glassAttribute(prefs)}
-      data-motion={prefs.reduceMotion ? 'reduce' : 'normal'}
-      tabIndex={-1}
-      autoFocus
-    >
-      <header>
-        <div className="settings-logo">
-          <Sparkles size={18} />
+    <main className="settings-app" style={style} data-theme={prefs.theme}
+      data-glass={glassAttribute(prefs)} data-motion={prefs.reduceMotion ? 'reduce' : 'normal'}>
+      <aside className="settings-sidebar">
+        <div className="settings-brand">
+          <span className="settings-brand-mark" aria-hidden="true">U</span>
+          <div><span>UnixGram Desktop</span><h1>Настройки</h1></div>
         </div>
-        <div>
-          <span>UNIXGRAM DESKTOP</span>
-          <h1>Настройки</h1>
+        <CommandPalette entries={commands} />
+        <nav className="settings-nav" aria-label="Разделы настроек">
+          {SECTIONS.map(({ id, title, icon: Icon }) => (
+            <button type="button" key={id} aria-current={section === id ? 'page' : undefined}
+              onClick={() => navigate(id)}>
+              <Icon size={17} aria-hidden="true" /><span>{title}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="settings-workspace">
+        <header className="settings-header">
+          <span>Настройки</span><ChevronRight size={14} aria-hidden="true" /><span>{current.title}</span>
+        </header>
+        <div className="settings-content" ref={content}>
+          <div className="settings-page" data-section={section}>
+            <h2 id="settings-page-title" tabIndex={-1}>{current.title}</h2>
+            {section === 'appearance' && <AppearanceSection prefs={prefs} panelOpacity={panelOpacity} onChange={update} />}
+            {section === 'chats' && <ChatsSection prefs={prefs} onChange={update} />}
+            {section === 'accounts' && <AccountsSection accounts={prefs.accounts} activeAccount={prefs.activeAccount}
+              isDesktopRuntime={desktop} newLabel={accounts.label} onNewLabelChange={accounts.setLabel}
+              onAdd={() => void accounts.add()} onSwitch={(id) => void accounts.switchTo(id)}
+              onRemove={(id) => void accounts.remove(id)} onOpenCreatorProfile={openCreator} />}
+            {section === 'system' && <SystemSection prefs={prefs} onChange={update} />}
+            {section === 'window' && <>
+              <WindowSection prefs={prefs} onChange={update} />
+              <DevicesSection isDesktopRuntime={desktop} onOpenDeviceSettings={openDeviceSettings} />
+            </>}
+            {section === 'hotkeys' && <HotkeysSection prefs={prefs} security={security} onChange={update} />}
+            {section === 'discord' && <DiscordSection prefs={prefs} onChange={update} />}
+            {section === 'security' && <SecuritySection security={security} unavailable={statusUnavailable} onRefresh={refreshSecurity} />}
+          </div>
         </div>
-        {applyButton}
-      </header>
 
-      <AccountsSection
-        accounts={prefs.accounts}
-        activeAccount={prefs.activeAccount}
-        isDesktopRuntime={isDesktopRuntime}
-        newLabel={accounts.label}
-        onNewLabelChange={accounts.setLabel}
-        onAdd={() => void accounts.add()}
-        onSwitch={(id) => void accounts.switchTo(id)}
-        onRemove={(id) => void accounts.remove(id)}
-        onOpenCreatorProfile={openCreator}
-      />
-      <AppearanceSection prefs={prefs} panelOpacity={panelOpacity} onChange={update} />
-      <ChatsSection prefs={prefs} onChange={update} />
-      <WindowSection prefs={prefs} onChange={update} />
-      <SystemSection prefs={prefs} onChange={update} />
-      <HotkeysSection prefs={prefs} security={security} onChange={update} />
-      <DiscordSection prefs={prefs} onChange={update} />
-      <DevicesSection isDesktopRuntime={isDesktopRuntime} onOpenDeviceSettings={openDeviceSettings} />
-      <SecuritySection security={security} />
-
-      <footer>
-        <span role="status">{status}</span>
-        {applyButton}
-      </footer>
+        <footer className="settings-footer">
+          <span role="status">{dirty && (!status || status.startsWith('Применено')) ? 'Есть несохранённые изменения' : status}</span>
+          {dirty && <button type="button" className="secondary-button" disabled={saving || accounts.busy}
+            onClick={reset}>Отменить</button>}
+          <ApplyButton isDesktopRuntime={desktop} busy={!ready || !dirty || saving || accounts.busy} onApply={() => void save()} />
+        </footer>
+      </div>
     </main>
   )
 }

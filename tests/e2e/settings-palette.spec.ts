@@ -1,24 +1,41 @@
 import { expect, test } from '@playwright/test'
 
-for (const theme of ['UnixGram', 'Midnight', 'OLED', 'Graphite', 'Aurora', 'Daylight', 'Lucifer', 'By Basaltes', 'Soft Honey', 'Ocean', 'Rose', 'Forest', 'Mexican Pink']) {
-  test(`settings controls stay readable: ${theme}`, async ({ page }) => {
+const primary = ['Light', 'Black']
+const additional = ['UnixGram', 'Midnight', 'Graphite', 'Aurora', 'Lucifer', 'by basaltes', 'Soft Honey', 'Ocean', 'Rose', 'Forest', 'Mexican Pink']
+
+for (const name of [...primary, ...additional]) {
+  test(`settings controls stay readable: ${name}`, async ({ page }) => {
     await page.goto('/')
-    await page.locator('.theme-card').filter({ hasText: theme }).click()
-    const contrast = await page.locator('.account-avatar').evaluate(el => {
-      const style = getComputedStyle(el)
+    if (additional.includes(name)) await page.getByText('Дополнительные темы', { exact: true }).click()
+    const radio = page.getByRole('radio', { name, exact: true })
+    await radio.press('Space')
+    await expect(radio).toBeChecked()
+    await expect(radio).toBeFocused()
+    if (name === 'Mexican Pink') await expect(page.getByText('в честь @cekc', { exact: true })).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Разделы настроек' })
+      .getByRole('button', { name: 'Аккаунты', exact: true })
+      .click()
+    const avatar = page.locator('.account-avatar')
+    const contrast = await avatar.evaluate(element => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const context = canvas.getContext('2d')!
       const luminance = (color: string) => {
-        const c = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-        return c[0] * .2126 + c[1] * .7152 + c[2] * .0722
+        context.clearRect(0, 0, 1, 1)
+        context.fillStyle = color
+        context.fillRect(0, 0, 1, 1)
+        const [red, green, blue] = Array.from(context.getImageData(0, 0, 1, 1).data).map(channel => {
+          const value = channel / 255
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        })
+        return red * 0.2126 + green * 0.7152 + blue * 0.0722
       }
-      const a = luminance(style.color), b = luminance(style.backgroundColor)
-      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+      const style = getComputedStyle(element)
+      const foreground = luminance(style.color)
+      const background = luminance(style.backgroundColor)
+      return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
     })
     expect(contrast).toBeGreaterThanOrEqual(4.5)
-    await page.locator('.theme-card.active').focus()
-    await expect(page.locator('.theme-card.active')).toBeFocused()
-    if (theme === 'Mexican Pink') {
-      await expect(page.locator('.theme-card.active')).toContainText('в честь @cekc')
-      await page.screenshot({ path: 'artifacts/settings-mexican-pink-1.3.4.png', fullPage: true })
-    }
   })
 }

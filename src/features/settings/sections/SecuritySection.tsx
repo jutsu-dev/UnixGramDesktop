@@ -8,9 +8,11 @@ const UNKNOWN = '—'
 type SecuritySectionProps = {
   /** `null` in the browser preview and until the first status arrives. */
   security: SecurityStatus | null
+  unavailable: boolean
+  onRefresh: () => void
 }
 
-export function SecuritySection({ security }: SecuritySectionProps) {
+export function SecuritySection({ security, unavailable, onRefresh }: SecuritySectionProps) {
   return (
     <SettingsSection
       icon={ShieldCheck}
@@ -21,7 +23,7 @@ export function SecuritySection({ security }: SecuritySectionProps) {
         <span>
           <Wifi size={17} />
           <b>Соединение</b>
-          <strong>{security?.online ? 'доступно' : 'проверяется'}</strong>
+          <strong>{unavailable ? 'статус недоступен' : security ? (security.online ? 'доступно' : 'нет связи') : UNKNOWN}</strong>
         </span>
         <span>
           <LockKeyhole size={17} />
@@ -39,6 +41,7 @@ export function SecuritySection({ security }: SecuritySectionProps) {
           <strong>{security?.notificationsPrivate ? 'скрыты' : UNKNOWN}</strong>
         </span>
       </div>
+      <button className="security-refresh" type="button" onClick={onRefresh}>Обновить статус</button>
       <div className="security-details">
         <p>
           <b>Разрешённые сайты</b>

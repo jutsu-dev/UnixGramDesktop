@@ -11,14 +11,19 @@ use std::{
 
 use discord_rich_presence::DiscordIpcClient;
 use serde::Serialize;
+use tauri::async_runtime::Mutex as AsyncMutex;
 
 use crate::{
     config::{MAX_ACCOUNTS, TRUSTED_HOSTS},
     discord::DEFAULT_SECTION,
     navigation::PromptGate,
+    windows::WindowLayouts,
 };
 
 pub(crate) struct AppState {
+    // Account mutations and settings saves all replace the same file.
+    pub(crate) preferences_transaction: AsyncMutex<()>,
+    pub(crate) window_layouts: Mutex<WindowLayouts>,
     pub(crate) external_link_prompt: Mutex<PromptGate>,
     pub(crate) discord: Mutex<Option<DiscordIpcClient>>,
     pub(crate) unread_by_window: Mutex<HashMap<String, u32>>,
@@ -32,6 +37,8 @@ pub(crate) struct AppState {
 impl Default for AppState {
     fn default() -> Self {
         Self {
+            preferences_transaction: AsyncMutex::new(()),
+            window_layouts: Mutex::new(WindowLayouts::default()),
             external_link_prompt: Mutex::new(PromptGate::default()),
             discord: Mutex::new(None),
             unread_by_window: Mutex::new(HashMap::new()),

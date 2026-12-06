@@ -1,6 +1,7 @@
 //! Tray icon: menu, unread counting and the badge drawn over the icon.
 
 use std::{
+    collections::hash_map::Entry,
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
@@ -12,10 +13,11 @@ use tauri::{
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_notification::NotificationExt;
+use time::OffsetDateTime;
 
 use crate::{
     config::{DASHBOARD_URL, MESSAGES_URL},
-    preferences::load_preferences,
+    preferences::{ClientPreferences, clock_minutes, load_preferences},
     state::AppState,
     windows::{
         navigate_active_account, show_active_account, show_market_window, show_settings_window,
@@ -174,17 +176,38 @@ pub(crate) fn refresh_tray_status(app: &AppHandle, total_unread: u32) {
     }
 }
 
-/// Debounces title changes: only the last title seen within 250 ms is counted.
+pub(crate) fn refresh_tray_from_state(app: &AppHandle) {
+    let total = app
+        .state::<AppState>()
+        .unread_by_window
+        .lock()
+        .ok()
+        .map(|counts| counts.values().copied().sum::<u32>().min(999))
+        .unwrap_or(0);
+    refresh_tray_status(app, total);
+}
+
+/// Coalesces titles in one 250 ms batch per window, keeping the latest title.
 pub(crate) fn queue_unread_for_window(app: &AppHandle, label: &str, title: &str) {
     let changed_at = Instant::now();
-    let app = app.clone();
     let label = label.to_string();
-    if let Ok(mut pending) = app.state::<AppState>().pending_titles.lock() {
-        pending.insert(
-            label.clone(),
-            (changed_at, title.chars().take(512).collect()),
-        );
+    let title = title.chars().take(512).collect();
+    {
+        let state = app.state::<AppState>();
+        let Ok(mut pending) = state.pending_titles.lock() else {
+            return;
+        };
+        match pending.entry(label.clone()) {
+            Entry::Occupied(mut entry) => {
+                entry.get_mut().1 = title;
+                return;
+            }
+            Entry::Vacant(entry) => {
+                entry.insert((changed_at, title));
+            }
+        }
     }
+    let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(250)).await;
         let title = app
@@ -216,23 +239,60 @@ fn unread_notification_body(count: u32) -> String {
     format!("Непрочитанных чатов: {count}")
 }
 
+fn time_is_quiet(start: &str, end: &str, now: u32) -> bool {
+    let (Some(start), Some(end)) = (clock_minutes(start), clock_minutes(end)) else {
+        return false;
+    };
+    if start <= end {
+        (start..end).contains(&now)
+    } else {
+        now >= start || now < end
+    }
+}
+
+fn clock_minute_of_day(now: OffsetDateTime) -> u32 {
+    u32::from(now.hour()) * 60 + u32::from(now.minute())
+}
+
+/// Checks this app's local notification preferences against the Windows clock.
+pub(crate) fn desktop_notifications_allowed(preferences: &ClientPreferences) -> bool {
+    if !preferences.windows_notifications {
+        return false;
+    }
+    if !preferences.quiet_hours_enabled {
+        return true;
+    }
+    // Keep alerts silent if the local time cannot be determined during quiet hours.
+    OffsetDateTime::now_local().is_ok_and(|now| {
+        !time_is_quiet(
+            &preferences.quiet_hours_start,
+            &preferences.quiet_hours_end,
+            clock_minute_of_day(now),
+        )
+    })
+}
+
 fn update_unread_for_window(app: &AppHandle, label: &str, title: &str) {
     let count = unread_from_title(title);
     let state = app.state::<AppState>();
-    let (previous, total) = {
+    let previous = {
         let Ok(mut counts) = state.unread_by_window.lock() else {
             return;
         };
-        let previous = counts.insert(label.to_string(), count);
-        let total = counts.values().copied().sum::<u32>().min(999);
-        (previous, total)
+        counts.insert(label.to_string(), count)
     };
-    refresh_tray_status(app, total);
+    if previous.unwrap_or(0) == count {
+        return;
+    }
+    refresh_tray_from_state(app);
     let preferences = load_preferences(app);
     let focused = app
         .get_webview_window(label)
         .is_some_and(|window| window.is_focused().unwrap_or(false));
-    if preferences.windows_notifications && !focused && previous.is_some_and(|old| count > old) {
+    if !focused
+        && previous.is_some_and(|old| count > old)
+        && desktop_notifications_allowed(&preferences)
+    {
         let _ = app
             .notification()
             .builder()
@@ -282,5 +342,50 @@ mod tests {
     #[test]
     fn unread_notification_reveals_only_the_count() {
         assert_eq!(unread_notification_body(3), "Непрочитанных чатов: 3");
+    }
+
+    #[test]
+    fn quiet_hours_include_the_start_and_exclude_the_end() {
+        assert!(!time_is_quiet("10:30", "12:00", 10 * 60 + 29));
+        assert!(time_is_quiet("10:30", "12:00", 10 * 60 + 30));
+        assert!(time_is_quiet("10:30", "12:00", 11 * 60 + 59));
+        assert!(!time_is_quiet("10:30", "12:00", 12 * 60));
+    }
+
+    #[test]
+    fn quiet_hours_can_span_midnight_and_reject_invalid_or_empty_ranges() {
+        assert!(!time_is_quiet("22:00", "08:00", 21 * 60 + 59));
+        assert!(time_is_quiet("22:00", "08:00", 22 * 60));
+        assert!(time_is_quiet("22:00", "08:00", 0));
+        assert!(time_is_quiet("22:00", "08:00", 7 * 60 + 59));
+        assert!(!time_is_quiet("22:00", "08:00", 8 * 60));
+        assert!(!time_is_quiet("22:00", "22:00", 22 * 60));
+        assert!(!time_is_quiet("8:00", "08:00", 8 * 60));
+        assert!(!time_is_quiet("24:00", "08:00", 0));
+        assert!(!time_is_quiet("22:00", "08:60", 0));
+        assert!(!time_is_quiet("22:00", "０８:００", 0));
+    }
+
+    #[test]
+    fn quiet_hours_use_the_wall_clock_after_applying_the_local_offset() {
+        let utc = OffsetDateTime::UNIX_EPOCH.replace_hour(21).unwrap();
+        let local = utc.to_offset(time::UtcOffset::from_hms(3, 30, 0).unwrap());
+        assert_eq!(clock_minute_of_day(utc), 21 * 60);
+        assert_eq!(clock_minute_of_day(local), 30);
+        assert!(time_is_quiet("22:00", "08:00", clock_minute_of_day(local)));
+    }
+
+    #[test]
+    fn disabling_windows_notifications_overrides_quiet_hours() {
+        assert!(desktop_notifications_allowed(&ClientPreferences {
+            windows_notifications: true,
+            quiet_hours_enabled: false,
+            ..ClientPreferences::default()
+        }));
+        assert!(!desktop_notifications_allowed(&ClientPreferences {
+            windows_notifications: false,
+            quiet_hours_enabled: true,
+            ..ClientPreferences::default()
+        }));
     }
 }

@@ -143,7 +143,7 @@
 <g>
 <rect x="0.5" y="444.5" width="210" height="203" rx="20" fill="#f1f2f5" stroke="#191b24" stroke-opacity="0.18"/>
 <circle cx="189" cy="467" r="3.5" fill="#5948c7"/>
-<text class="t" x="179" y="471" text-anchor="end" font-size="10.5" fill="#191b24" fill-opacity=".7">Daylight</text>
+<text class="t" x="179" y="471" text-anchor="end" font-size="10.5" fill="#191b24" fill-opacity=".7">Light</text>
 <text class="t" x="20" y="534" font-weight="700" fill="#5948c7"><tspan font-size="24" fill-opacity=".5">A</tspan><tspan font-size="40" dx="5" fill-opacity=".75">A</tspan><tspan font-size="60" dx="5">A</tspan></text>
 <text class="t" x="20" y="568" font-size="18" font-weight="700" fill="#191b24">Чтение</text>
 <text class="t" x="20" y="592" font-size="13" fill="#191b24" fill-opacity=".74">Размер текста в чатах,</text>

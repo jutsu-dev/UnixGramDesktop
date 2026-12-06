@@ -9,23 +9,54 @@ use crate::{config::SETTINGS_WINDOW_LABEL, discord::update_active_section_label}
 /// Entry page of the bundled frontend, which renders the settings UI.
 pub(crate) const SETTINGS_PAGE: &str = "index.html";
 
+fn report_window_error(stage: &str, error: &tauri::Error) {
+    let category = match error {
+        tauri::Error::Runtime(_) => "runtime",
+        tauri::Error::WindowLabelAlreadyExists(_) => "window label already exists",
+        tauri::Error::WebviewLabelAlreadyExists(_) => "webview label already exists",
+        tauri::Error::FailedToReceiveMessage => "runtime channel closed",
+        tauri::Error::Io(error) => {
+            eprintln!(
+                "settings window {stage}: I/O kind {:?}, OS code {:?}",
+                error.kind(),
+                error.raw_os_error()
+            );
+            return;
+        }
+        _ => "other Tauri error",
+    };
+    eprintln!("settings window {stage}: {category}");
+}
+
 pub(crate) fn show_settings_window(app: &AppHandle) {
-    update_active_section_label(app, "Настройки");
-    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW_LABEL) {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
+    let window = if let Some(window) = app.get_webview_window(SETTINGS_WINDOW_LABEL) {
+        window
+    } else {
+        let (width, height) = initial_window_size(app, (1110.0, 760.0));
+        match WebviewWindowBuilder::new(
+            app,
+            SETTINGS_WINDOW_LABEL,
+            WebviewUrl::App(SETTINGS_PAGE.into()),
+        )
+        .title("Настройки UnixGram Desktop")
+        .inner_size(width, height)
+        .min_inner_size(width.min(360.0), height.min(320.0))
+        .center()
+        .build()
+        {
+            Ok(window) => window,
+            Err(error) => {
+                report_window_error("build failed", &error);
+                return;
+            }
+        }
+    };
+    if let Err(error) = window.unminimize().and_then(|()| window.show()) {
+        report_window_error("show failed", &error);
         return;
     }
-    let (width, height) = initial_window_size(app, (760.0, 720.0));
-    let _ = WebviewWindowBuilder::new(
-        app,
-        SETTINGS_WINDOW_LABEL,
-        WebviewUrl::App(SETTINGS_PAGE.into()),
-    )
-    .title("Настройки UnixGram Desktop")
-    .inner_size(width, height)
-    .min_inner_size(width.min(360.0), height.min(320.0))
-    .center()
-    .build();
+    update_active_section_label(app, "Настройки");
+    if let Err(error) = window.set_focus() {
+        report_window_error("focus failed", &error);
+    }
 }

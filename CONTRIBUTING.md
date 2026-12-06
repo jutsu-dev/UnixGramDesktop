@@ -15,7 +15,7 @@ Cookie, токены и личную переписку не прикладыв�
 ## Окружение разработки
 
 ```powershell
-npm ci
+npm ci --ignore-scripts
 npm run tauri:dev
 ```
 
@@ -89,7 +89,7 @@ npm run licenses:notices
 
 Локально Playwright использует установленный Google Chrome, в GitHub Actions — свой Chromium.
 
-На каждый запрос на слияние workflow `Release quality` запускает `lint`, `typecheck`, `build`, `test:e2e`, сверку `THIRD-PARTY-NOTICES.md`, `npm audit`, проверки Rust (`cargo fmt --check`, `cargo clippy`, `cargo test`), Gitleaks, Trivy и `reuse`. Тесты `test:native-e2e` в него не входят.
+На каждый запрос на слияние workflow `Release quality` запускает `lint`, `typecheck`, `build`, `test:e2e`, сверку `THIRD-PARTY-NOTICES.md`, проверки Rust (`cargo fmt --check`, `cargo clippy`, `cargo test`), Gitleaks, Trivy и `reuse`. Сборка установщика в CI и локально требует успешного `npm run audit:dependencies`. Аудит проверяет зафиксированные версии npm и Rust по OSV и отдельно выполняет `npm audit`.
 
 ## Запрос на слияние
 

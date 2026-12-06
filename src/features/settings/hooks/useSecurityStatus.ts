@@ -1,18 +1,28 @@
-import { useCallback, useEffect, useState } from 'react'
-import { loadSecurityStatus, type SecurityStatus } from '../../../shared/ipc'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { isDesktopRuntime, loadSecurityStatus, type SecurityStatus } from '../../../shared/ipc'
 
-/**
- * Security centre data. Stays `null` in the browser preview and while the first request is pending;
- * `refresh` re-reads it after an action that can change it (saving, account changes).
- */
 export function useSecurityStatus() {
   const [security, setSecurity] = useState<SecurityStatus | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
+  const generation = useRef({ counter: 0 })
 
   const refresh = useCallback(() => {
-    void loadSecurityStatus().then(setSecurity).catch(() => undefined)
+    if (!isDesktopRuntime()) return
+    const request = ++generation.current.counter
+    void loadSecurityStatus().then((status) => {
+      if (request !== generation.current.counter) return
+      setSecurity(status)
+      setUnavailable(false)
+    }).catch(() => {
+      if (request === generation.current.counter) setUnavailable(true)
+    })
   }, [])
 
-  useEffect(refresh, [refresh])
+  useEffect(() => {
+    const sequence = generation.current
+    refresh()
+    return () => { sequence.counter++ }
+  }, [refresh])
 
-  return { security, refresh }
+  return { security, refresh, unavailable }
 }

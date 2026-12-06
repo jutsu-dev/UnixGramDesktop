@@ -6,10 +6,10 @@
 const T = [
   ['native', 'UnixGram', '#6e5fe4', 'без изменений', '#08090d', '#15151c', '#f4f5fa'],
   ['midnight', 'Midnight', '#a097ff', 'сине-чёрная', '#0a0e1a', '#151d30', '#edf0ff'],
-  ['oled', 'OLED', '#a397ff', 'чистый чёрный', '#000000', '#0b0b0e', '#ffffff'],
+  ['oled', 'Black', '#a397ff', 'чистый чёрный', '#000000', '#0b0b0e', '#ffffff'],
   ['graphite', 'Graphite', '#b3bdce', 'серая', '#121416', '#202328', '#f4f5f7'],
   ['aurora', 'Aurora', '#71dab5', 'зелёная', '#091612', '#142820', '#effffb'],
-  ['light', 'Daylight', '#5948c7', 'светлая', '#f1f2f5', '#ffffff', '#191b24'],
+  ['light', 'Light', '#5948c7', 'светлая', '#f1f2f5', '#ffffff', '#191b24'],
   ['lucifer', 'Lucifer', '#e78a9d', 'в честь @Lucifer', '#10080b', '#241018', '#fff1f3'],
   ['basaltes', 'by basaltes', '#bb97ff', 'фиолетово-чёрная', '#08050e', '#191023', '#f7efff'],
   ['honey', 'Soft Honey', '#dfc171', 'тёплая жёлтая', '#15120b', '#272115', '#fff8e6'],

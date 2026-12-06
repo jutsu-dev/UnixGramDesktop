@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react'
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { addAccount, removeAccount, switchAccount, type Preferences } from '../../../shared/ipc'
 
 const PRIMARY_ACCOUNT_ID = 1
@@ -26,6 +26,7 @@ export type AccountActions = {
 export function useAccountActions({ saving, setPrefs, setStatus, onChanged }: UseAccountActionsOptions): AccountActions {
   const [label, setLabel] = useState('')
   const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
 
   // Account commands return the whole preferences object, but only the account fields are taken
   // from it so that unsaved edits elsewhere on the page survive.
@@ -33,9 +34,20 @@ export function useAccountActions({ saving, setPrefs, setStatus, onChanged }: Us
     setPrefs((current) => ({ ...current, accounts: saved.accounts, activeAccount: saved.activeAccount }))
   }
 
-  const add = async () => {
-    if (busy || saving) return
+  function begin() {
+    if (pending.current || saving) return false
+    pending.current = true
     setBusy(true)
+    return true
+  }
+
+  function finish() {
+    pending.current = false
+    setBusy(false)
+  }
+
+  const add = async () => {
+    if (!begin()) return
     setStatus('создаём изолированный профиль…')
     try {
       applyAccounts(await addAccount(label))
@@ -45,13 +57,12 @@ export function useAccountActions({ saving, setPrefs, setStatus, onChanged }: Us
     } catch (error) {
       setStatus(String(error))
     } finally {
-      setBusy(false)
+      finish()
     }
   }
 
   const switchTo = async (id: number) => {
-    if (busy || saving) return
-    setBusy(true)
+    if (!begin()) return
     try {
       applyAccounts(await switchAccount(id))
       setStatus(`активен профиль ${id}`)
@@ -59,18 +70,13 @@ export function useAccountActions({ saving, setPrefs, setStatus, onChanged }: Us
     } catch (error) {
       setStatus(String(error))
     } finally {
-      setBusy(false)
+      finish()
     }
   }
 
   const remove = async (id: number) => {
-    if (busy || saving) return
+    if (!begin()) return
     const isPrimary = id === PRIMARY_ACCOUNT_ID
-    const question = isPrimary
-      ? 'Сбросить вход основного аккаунта? Локальные cookie и сохранённая сессия будут удалены.'
-      : 'Удалить локальную сессию и изолированный профиль этого аккаунта с компьютера?'
-    if (!window.confirm(question)) return
-    setBusy(true)
     try {
       applyAccounts(await removeAccount(id))
       setStatus(isPrimary ? 'вход основного аккаунта сброшен' : 'локальная сессия удалена')
@@ -78,7 +84,7 @@ export function useAccountActions({ saving, setPrefs, setStatus, onChanged }: Us
     } catch (error) {
       setStatus(String(error))
     } finally {
-      setBusy(false)
+      finish()
     }
   }
 

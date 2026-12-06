@@ -201,6 +201,12 @@
           "markdownDescription": "Enables the desktop_preferences command without any pre-configured scope."
         },
         {
+          "description": "Enables the desktop_quick_action command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-desktop-quick-action",
+          "markdownDescription": "Enables the desktop_quick_action command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_remove_account command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-remove-account",
@@ -253,6 +259,12 @@
           "type": "string",
           "const": "deny-desktop-preferences",
           "markdownDescription": "Denies the desktop_preferences command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the desktop_quick_action command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-desktop-quick-action",
+          "markdownDescription": "Denies the desktop_quick_action command without any pre-configured scope."
         },
         {
           "description": "Denies the desktop_remove_account command without any pre-configured scope.",
