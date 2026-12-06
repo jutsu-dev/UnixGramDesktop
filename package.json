@@ -43,5 +43,13 @@
     "storybook": "^10.5.10",
     "typescript": "~6.0.2",
     "vite": "^8.2.0"
+  },
+  "overrides": {
+    "@storybook/react-vite": {
+      "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
+    },
+    "storybook": {
+      "ws": "^8.23.0"
+    }
   }
 }
