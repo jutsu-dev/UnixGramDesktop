@@ -37,7 +37,7 @@ function lockedRustPackages() {
 
 function windowsRustPackages() {
   // Unlike metadata's package inventory, tree shows the activated feature graph.
-  const args = ['tree', '--locked', '--manifest-path', 'src-tauri/Cargo.toml',
+  const args = ['tree', '--locked', '--color', 'never', '--manifest-path', 'src-tauri/Cargo.toml',
     '--target', target, '--edges', 'normal,build,dev', '--prefix', 'none', '--format', '{p}'];
   const output = execFileSync('cargo', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
   const [project, ...entries] = output.trim().split(/\r?\n/);

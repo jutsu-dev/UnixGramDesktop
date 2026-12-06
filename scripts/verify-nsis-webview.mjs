@@ -1,0 +1,239 @@
+import { spawn, execFileSync } from 'node:child_process';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const env = process.env;
+if (process.platform !== 'win32' || env.GITHUB_ACTIONS !== 'true'
+    || env.RUNNER_ENVIRONMENT !== 'github-hosted' || env.RUNNER_ARCH !== 'X64'
+    || !/^\d+$/.test(env.GITHUB_RUN_ID ?? '') || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) {
+  throw new Error('WebView2 upgrade verification requires a GitHub-hosted Windows runner.');
+}
+const [mode, executable, preferences] = process.argv.slice(2);
+const id = 'com.unixgram.desktop.community';
+const roaming = join(env.APPDATA, id);
+const local = join(env.LOCALAPPDATA, id);
+const install = join(env.LOCALAPPDATA, 'UnixGram Desktop', 'unixgram-desktop.exe');
+if (!['seed', 'verify'].includes(mode) || !executable || resolve(executable) !== install
+    || !preferences || resolve(preferences) !== join(roaming, 'client-preferences.json')) {
+  throw new Error('Unexpected installed executable or fixture settings path.');
+}
+
+const markerName = 'unixgram_ci_upgrade';
+const markerUrl = 'https://unixgram-upgrade-fixture.invalid/';
+const markers = new Map([[1, 'main-synthetic'], [3, 'third-synthetic']]);
+const roots = new Map([
+  [1, local],
+  [2, join(roaming, 'account-profiles', 'account-2')],
+  [3, join(roaming, 'account-profiles', 'account-3')],
+]);
+const legacyBytes = await readFile(preferences);
+const legacy = JSON.parse(legacyBytes.toString('utf8').replace(/^\uFEFF/, ''));
+if (legacy.activeAccount !== 3 || legacy.accounts?.length !== 3
+    || !legacy.accounts.every(({ label }) => label.startsWith('Synthetic '))) {
+  throw new Error('Preferences do not contain the expected synthetic fixture.');
+}
+
+async function until(description, check, milliseconds = 75_000) {
+  const end = Date.now() + milliseconds;
+  while (Date.now() < end) {
+    const value = await check();
+    if (value) return value;
+    await sleep(350);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+function connection(socketUrl, method, params) {
+  return new Promise((resolveReply, reject) => {
+    const socket = new WebSocket(socketUrl);
+    const timer = setTimeout(() => {
+      socket.close();
+      reject(new Error('WebView2 DevTools timeout: ' + method));
+    }, 10_000);
+    socket.addEventListener('open', () => socket.send(JSON.stringify({ id: 1, method, params })));
+    socket.addEventListener('message', ({ data }) => {
+      const reply = JSON.parse(data);
+      if (reply.id !== 1) return;
+      clearTimeout(timer);
+      socket.close();
+      if (reply.error) reject(new Error('WebView2 DevTools command failed: ' + method));
+      else resolveReply(reply.result);
+    });
+    socket.addEventListener('error', () => {
+      clearTimeout(timer);
+      reject(new Error('WebView2 DevTools connection failed'));
+    }, { once: true });
+  });
+}
+
+async function findPorts(root) {
+  const entries = await readdir(root, { withFileTypes: true, recursive: true }).catch(() => []);
+  const ports = new Set();
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.name !== 'DevToolsActivePort') continue;
+    const value = await readFile(join(entry.parentPath, entry.name), 'utf8').catch(() => '');
+    const port = Number(value.split(/\r?\n/)[0]);
+    if (port > 1024 && port < 65536) ports.add(port);
+  }
+  return ports;
+}
+
+async function pageSocket(rootsToSearch, localSettings) {
+  const checked = new Set();
+  for (const root of rootsToSearch) {
+    for (const port of await findPorts(root)) {
+      if (checked.has(port)) continue;
+      checked.add(port);
+      try {
+        const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
+          redirect: 'error', signal: AbortSignal.timeout(1500),
+        });
+        if (!response.ok) continue;
+        for (const tab of await response.json()) {
+          if (tab.type !== 'page' || !tab.webSocketDebuggerUrl) continue;
+          const page = new URL(tab.url);
+          const socket = new URL(tab.webSocketDebuggerUrl);
+          if (socket.protocol !== 'ws:' || !['localhost', '127.0.0.1'].includes(socket.hostname)
+              || Number(socket.port) !== port) continue;
+          if (!localSettings && page.protocol === 'https:'
+              && ['unixgram.com', 'www.unixgram.com'].includes(page.hostname)) return socket.href;
+          if (localSettings && ['tauri.localhost', 'localhost'].includes(page.hostname)
+              && ['/', '/index.html'].includes(page.pathname)) {
+            const response = await connection(socket.href, 'Runtime.evaluate', {
+              expression: "typeof window.__TAURI_INTERNALS__?.invoke === 'function'", returnByValue: true,
+            });
+            if (response.result?.value === true) return socket.href;
+          }
+        }
+      } catch {
+        // The freshly launched browser may still be starting or the port may be stale.
+      }
+    }
+  }
+  return null;
+}
+
+function committedMarker(slot) {
+  const path = join(roots.get(slot), 'EBWebView', 'Default', 'Network', 'Cookies');
+  let database;
+  try {
+    database = new DatabaseSync(path, { readOnly: true });
+    const row = database.prepare('SELECT is_persistent FROM cookies WHERE name=? AND host_key=?')
+      .get(markerName, new URL(markerUrl).hostname);
+    return row?.is_persistent === 1;
+  } catch {
+    return false;
+  } finally {
+    database?.close();
+  }
+}
+
+async function launched(launchSettings, test) {
+  const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !/^WEBVIEW2_/i.test(name)));
+  childEnv.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-address=127.0.0.1 --remote-debugging-port=0';
+  const client = spawn(executable, launchSettings ? ['--settings'] : [], {
+    cwd: dirname(executable), env: childEnv, stdio: 'ignore', windowsHide: true,
+  });
+  const exited = new Promise((resolveExit) => {
+    client.once('exit', resolveExit);
+    client.once('error', resolveExit);
+  });
+  try {
+    await new Promise((resolveSpawn, reject) => {
+      client.once('spawn', resolveSpawn);
+      client.once('error', reject);
+    });
+    await test(async (description, check) => until(description, () => {
+      if (client.exitCode !== null || client.signalCode !== null) {
+        throw new Error('Installed app exited before the verification completed');
+      }
+      return check();
+    }));
+  } finally {
+    if (client.pid && client.exitCode === null && client.signalCode === null) {
+      // Only the child of this test and its descendants are stopped, on the disposable runner.
+      try {
+        execFileSync(join(env.SystemRoot, 'System32', 'taskkill.exe'), ['/pid', String(client.pid), '/t', '/f'],
+          { windowsHide: true, stdio: 'ignore' });
+      } catch {
+        client.kill();
+      }
+    }
+    await Promise.race([exited, sleep(10_000)]);
+    if (client.pid && client.exitCode === null && client.signalCode === null) {
+      throw new Error('Installed test process did not stop');
+    }
+    await sleep(3000);
+  }
+}
+
+async function checkCookie(wait, slot) {
+  const socket = await wait('UnixGram WebView for slot ' + slot, () => pageSocket([roots.get(slot)], false));
+  const result = await connection(socket, 'Network.getCookies', { urls: [markerUrl] });
+  const cookies = result.cookies.filter(({ name }) => name === markerName);
+  const marker = markers.get(slot);
+  const correctCookie = marker ? cookies.length === 1 && cookies[0].value === marker
+    && cookies[0].httpOnly && cookies[0].secure && !cookies[0].session : cookies.length === 0;
+  if (!correctCookie) {
+    throw new Error('Unexpected persistent fixture cookie in account slot ' + slot);
+  }
+  return socket;
+}
+
+async function getAccountPreferences(settings, command, args = {}) {
+  const expression = 'window.__TAURI_INTERNALS__.invoke(' + JSON.stringify(command) + ',' + JSON.stringify(args) + ')';
+  const result = await connection(settings, 'Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+  if (result.exceptionDetails || !result.result?.value) throw new Error('Local settings command failed: ' + command);
+  return result.result.value;
+}
+
+function samePreferences(candidate, activeSlot) {
+  const stableFields = ['theme', 'zoom', 'liquidGlass', 'discordPresence'];
+  if (candidate.activeAccount !== activeSlot || candidate.accounts?.length !== legacy.accounts.length
+      || !stableFields.every((name) => candidate[name] === legacy[name])
+      || !legacy.accounts.every((account, index) => candidate.accounts[index]?.id === account.id
+        && candidate.accounts[index]?.label === account.label)) {
+    throw new Error('Installed 2.0 did not read the 1.3.4 settings fixture');
+  }
+}
+
+if (mode === 'seed') {
+  try {
+    for (const [slot, value] of markers) {
+      await writeFile(preferences, JSON.stringify({ ...legacy, activeAccount: slot }));
+      await launched(false, async (wait) => {
+        const socket = await wait('1.3.4 WebView for slot ' + slot, () => pageSocket([roots.get(slot)], false));
+        const result = await connection(socket, 'Network.setCookie', {
+          url: markerUrl, name: markerName, value, httpOnly: true, secure: true,
+          sameSite: 'Lax', expires: Math.floor(Date.now() / 1000) + 3600,
+        });
+        if (result.success !== true) throw new Error('Legacy WebView did not accept the synthetic cookie');
+        await wait('persistent cookie on disk for slot ' + slot, () => committedMarker(slot));
+      });
+    }
+  } finally {
+    await writeFile(preferences, legacyBytes);
+  }
+  console.log('The installed 1.3.4 WebView2 wrote two synthetic persistent cookies to disk.');
+} else {
+  for (const slot of markers.keys()) {
+    if (!committedMarker(slot)) throw new Error('Upgrade removed the stored cookie in slot ' + slot);
+  }
+  await launched(true, async (wait) => {
+    const settings = await wait('2.0 local settings WebView', () => pageSocket(roots.values(), true));
+    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 3);
+    await checkCookie(wait, 3);
+    for (const slot of [1, 2, 3]) {
+      samePreferences(await getAccountPreferences(settings, 'desktop_switch_account', { id: slot }), slot);
+      await checkCookie(wait, slot);
+    }
+  });
+  await launched(true, async (wait) => {
+    const settings = await wait('2.0 local settings after restart', () => pageSocket(roots.values(), true));
+    samePreferences(await getAccountPreferences(settings, 'desktop_preferences'), 3);
+    await checkCookie(wait, 3);
+  });
+  console.log('Installed 2.0 preserved account settings and both WebView2 cookies through switching and restart; slot 2 remained empty.');
+}

@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "typecheck": "tsc -b",
-    "test:e2e": "playwright test settings.spec.ts responsive-settings.spec.ts desktop-runtime.spec.ts settings-palette.spec.ts settings-2.spec.ts",
+    "test:e2e": "playwright test settings.spec.ts responsive-settings.spec.ts desktop-runtime.spec.ts telegram-login.spec.ts settings-palette.spec.ts settings-2.spec.ts",
     "test:native-e2e": "npm run tauri:test:windows && playwright test bot-theme-compatibility.spec.ts",
     "preview": "vite preview",
     "tauri:dev": "tauri dev",

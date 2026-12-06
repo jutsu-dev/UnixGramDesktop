@@ -199,6 +199,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn telegram_login_handoff_remains_an_external_link() {
+        let url = Url::parse("https://t.me/unixgrampay_bot?start=login_fixture").unwrap();
+        assert_eq!(destination(&url), Destination::External);
+    }
+
+    #[test]
     fn only_a_cross_service_navigation_goes_to_another_window() {
         assert!(cross_window_destination(
             "account-2",

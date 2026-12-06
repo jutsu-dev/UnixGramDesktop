@@ -47,6 +47,7 @@ pub(crate) fn create_account_window(
     .user_agent(USER_AGENT)
     .disable_drag_drop_handler()
     .initialization_script(DESKTOP_RUNTIME)
+    .initialization_script(include_str!("../webview/telegram-login.js"))
     .on_download(|webview, event| {
         if let tauri::webview::DownloadEvent::Finished { success, .. } = event
             && desktop_notifications_allowed(&load_preferences(webview.app_handle()))
