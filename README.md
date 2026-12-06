@@ -1,26 +1,37 @@
 # UnixGram Desktop
 
-Неофициальный клиент [UnixGram](https://unixgram.com/) для Windows от сообщества [UnixGram History](https://t.me/unixgramhistory).
+Неофициальный клиент [UnixGram](https://unixgram.com/) и UnixPlace для Windows от сообщества [UnixGram History](https://t.me/unixgramhistory).
 
-[Скачать последний выпуск](https://github.com/jutsu-dev/UnixGramDesktop/releases/latest)
+[**Скачать 2.0.0 для Windows x64**](https://github.com/jutsu-dev/UnixGramDesktop/releases/download/v2.0.0/UnixGram-Desktop-2.0.0-x64-setup.exe) · [Что нового](docs/releases/v2.0.0.md) · [Сборка](#сборка-из-исходного-кода)
 
-![Окно UnixGram Desktop](docs/images/app-main.png)
+```toml
+[unixgram.desktop]
+version  = "2.0.0"
+platform = "Windows 10 / 11 · x64"
+runtime  = ["Tauri", "Rust", "WebView2"]
 
-## Возможности
+[settings]
+profiles     = 3
+main_themes  = ["Light", "Black"]
+liquid_glass = "optional"
+```
 
-- UnixGram и UnixPlace в отдельных окнах.
-- До трёх аккаунтов с отдельными профилями WebView2.
-- Темы, значок в трее, горячие клавиши и статус Discord.
-
-Последний опубликованный выпуск — 1.3.4. Изменения 2.0 описаны в [журнале версий](CHANGELOG.md).
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/settings-light-2.0.0.png">
+  <img src="docs/images/settings-black-2.0.0.png" alt="Настройки UnixGram Desktop 2.0. Слева разделы, справа темы и предпросмотр чата.">
+</picture>
 
 ## Установка
 
-Нужны Windows 10 или 11 x64 и WebView2 Runtime. На странице выпуска скачайте установщик и `SHA256SUMS.txt`. Сверьте SHA‑256 файла перед запуском. Установщик работает для текущего пользователя и не имеет цифровой подписи. [Инструкция для Windows](docs/INSTALL-WINDOWS.md)
+2.0.0 доступна как предварительная версия. Установщик работает для текущего пользователя и не имеет цифровой подписи. Скачайте его и `SHA256SUMS.txt` со [страницы выпуска](https://github.com/jutsu-dev/UnixGramDesktop/releases/tag/v2.0.0). Сверьте SHA‑256 перед запуском. [Инструкция для Windows](docs/INSTALL-WINDOWS.md)
+
+```powershell
+Get-FileHash .\UnixGram-Desktop-2.0.0-x64-setup.exe -Algorithm SHA256
+```
 
 ## Сборка из исходного кода
 
-Для сборки нужны Node.js 22, Rust с MSVC и Visual Studio Build Tools с компонентами C++.
+Нужны Node.js 22, Rust с MSVC, Visual Studio Build Tools с компонентами C++ и WebView2 Runtime.
 
 ```powershell
 git clone https://github.com/jutsu-dev/UnixGramDesktop.git
@@ -29,13 +40,10 @@ npm ci --ignore-scripts
 npm run tauri:build:windows
 ```
 
-Установщик появится в `src-tauri/target/release/bundle/nsis`. Для разработки используйте `npm run tauri:dev`. [Проверки перед отправкой изменений](CONTRIBUTING.md)
+Готовый NSIS находится в `src-tauri/target/release/bundle/nsis`. Для разработки используйте `npm run tauri:dev`. [Проверки перед отправкой изменений](CONTRIBUTING.md)
 
-## Поддержка
+## Документация
 
-- [Ошибки и предложения](https://github.com/jutsu-dev/UnixGramDesktop/issues/new/choose)
-- [Приватный отчёт об уязвимости](SECURITY.md)
-- [Хранение сессий и настроек](PRIVACY.md)
-- [Архитектура](docs/ARCHITECTURE.md)
+[Архитектура](docs/ARCHITECTURE.md) · [История версий](CHANGELOG.md) · [Ошибки и предложения](https://github.com/jutsu-dev/UnixGramDesktop/issues/new/choose) · [Конфиденциальность](PRIVACY.md) · [Безопасность](SECURITY.md)
 
 Код распространяется по [MIT](LICENSE), документация и собственная графика по [CC BY 4.0](LICENSES/CC-BY-4.0.txt). [Лицензии зависимостей и права на изображения](docs/LICENSING.md)
