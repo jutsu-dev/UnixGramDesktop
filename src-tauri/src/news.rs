@@ -41,9 +41,11 @@ pub(crate) struct Announcement {
     body: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Feed {
+    #[serde(skip_serializing)]
+    signature: String,
     version: u8,
     announcements: Vec<Announcement>,
 }
@@ -103,6 +105,16 @@ fn parse_feed(bytes: &[u8], now: OffsetDateTime) -> Result<Vec<Announcement>, &'
         return Err(FETCH_ERROR);
     }
     let feed = serde_json::from_slice::<Feed>(bytes).map_err(|_| FETCH_ERROR)?;
+    let public = hex::decode(include_str!("../news-public.hex").trim()).map_err(|_| FETCH_ERROR)?;
+    let signature = hex::decode(&feed.signature).map_err(|_| FETCH_ERROR)?;
+    let payload = serde_json::to_vec(&feed).map_err(|_| FETCH_ERROR)?;
+    aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ED25519, public)
+        .verify(&payload, &signature)
+        .map_err(|_| FETCH_ERROR)?;
+    validate_feed(feed, now)
+}
+
+fn validate_feed(feed: Feed, now: OffsetDateTime) -> Result<Vec<Announcement>, &'static str> {
     if feed.version != 1 || feed.announcements.len() > MAX_ITEMS {
         return Err(FETCH_ERROR);
     }
@@ -315,8 +327,20 @@ mod tests {
     }
 
     fn parse_items(items: Vec<Value>) -> Result<Vec<Announcement>, &'static str> {
-        let bytes = serde_json::to_vec(&json!({"version": 1, "announcements": items})).unwrap();
-        parse_feed(&bytes, now())
+        let feed =
+            serde_json::from_value(json!({"version":1,"announcements":items,"signature":""}))
+                .map_err(|_| FETCH_ERROR)?;
+        validate_feed(feed, now())
+    }
+
+    #[test]
+    fn only_authentic_news_is_accepted() {
+        let bytes = include_bytes!("../../news/announcements.json");
+        assert!(parse_feed(bytes, now()).is_ok());
+        let mut modified: Value = serde_json::from_slice(bytes).unwrap();
+        modified["announcements"] = json!([item("test-modified", "2026-12-05T12:00:00Z")]);
+        assert!(parse_feed(&serde_json::to_vec(&modified).unwrap(), now()).is_err());
+        assert!(parse_feed(br#"{"version":1,"announcements":[]}"#, now()).is_err());
     }
 
     #[test]

@@ -1,9 +1,6 @@
 //! Stable Windows updates distributed by the project's GitHub releases.
 
-use std::{
-    sync::Mutex,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use reqwest::{Client, StatusCode, Url, redirect};
 use serde::Serialize;
@@ -213,27 +210,56 @@ pub(crate) async fn desktop_install_update(
         .await?
         .filter(|update| update.version == expected_version)
         .ok_or(RELEASE_CHANGED)?;
-    let progress = Mutex::new(ProgressTracker::default());
-    emit_progress(&app, DownloadProgress::default());
-    update
-        .download_and_install(
-            |size, total| {
-                let snapshot = progress
-                    .lock()
-                    .ok()
-                    .and_then(|mut progress| progress.record(size, total, Instant::now()));
-                if let Some(snapshot) = snapshot {
-                    emit_progress(&app, snapshot);
-                }
-            },
-            || {
-                if let Ok(progress) = progress.lock() {
-                    emit_progress(&app, progress.snapshot);
-                }
-            },
-        )
+    let response = Client::builder()
+        .timeout(DOWNLOAD_TIMEOUT)
+        .redirect(release_redirect_policy())
+        .build()
+        .map_err(|_| DOWNLOAD_FAILED)?
+        .get(update.download_url.clone())
+        .send()
         .await
-        .map_err(|_| "Не удалось скачать, проверить подпись или запустить установщик.".into())
+        .map_err(|_| DOWNLOAD_FAILED)?;
+    let bytes = read_installer(response, INSTALLER_MAX_BYTES, |progress| {
+        emit_progress(&app, progress)
+    })
+    .await?;
+    // Tauri verifies both the bytes and signed version in Update::install.
+    update
+        .install(bytes)
+        .map_err(|_| "Не удалось проверить подпись или запустить установщик.".into())
+}
+
+const INSTALLER_MAX_BYTES: usize = 64 * 1024 * 1024;
+const DOWNLOAD_FAILED: &str = "Не удалось скачать установщик.";
+
+async fn read_installer(
+    mut response: reqwest::Response,
+    limit: usize,
+    mut report: impl FnMut(DownloadProgress),
+) -> Result<Vec<u8>, &'static str> {
+    let total = response.content_length();
+    if response.status() != StatusCode::OK
+        || total.is_some_and(|size| size == 0 || size > limit as u64)
+    {
+        return Err(INVALID_RELEASE);
+    }
+    let mut progress = ProgressTracker::default();
+    report(progress.snapshot);
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| DOWNLOAD_FAILED)? {
+        if chunk.len() > limit - bytes.len() {
+            return Err(INVALID_RELEASE);
+        }
+        bytes.extend_from_slice(&chunk);
+        if let Some(snapshot) = progress.record(chunk.len(), total, Instant::now()) {
+            report(snapshot);
+        }
+    }
+    if bytes.is_empty() {
+        return Err(INVALID_RELEASE);
+    }
+    report(progress.snapshot);
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -336,17 +362,17 @@ mod tests {
         );
     }
 
-    async fn local_manifest(response: Vec<u8>) -> Result<Option<Value>, &'static str> {
+    async fn local_response(response: Vec<u8>) -> reqwest::Response {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("http://{}", listener.local_addr().unwrap());
-        let server = thread::spawn(move || {
+        thread::spawn(move || {
             let (mut connection, _) = listener.accept().unwrap();
             connection.set_read_timeout(Some(CHECK_TIMEOUT)).unwrap();
             let mut request = [0; 1024];
             let _ = connection.read(&mut request).unwrap();
             let _ = connection.write_all(&response);
         });
-        let response = Client::builder()
+        Client::builder()
             .no_proxy()
             .timeout(CHECK_TIMEOUT)
             .build()
@@ -354,10 +380,27 @@ mod tests {
             .get(endpoint)
             .send()
             .await
-            .unwrap();
-        let manifest = read_manifest(response).await;
-        server.join().unwrap();
-        manifest
+            .unwrap()
+    }
+
+    async fn local_manifest(response: Vec<u8>) -> Result<Option<Value>, &'static str> {
+        read_manifest(local_response(response).await).await
+    }
+
+    #[test]
+    fn installer_limit_also_applies_without_content_length() {
+        tauri::async_runtime::block_on(async {
+            for response in [
+            http_response("200 OK","12345"),
+            http_response("200 OK",""),
+            http_response("206 Partial Content","12"),
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n123\r\n2\r\n45\r\n0\r\n\r\n".to_vec()
+        ] {
+            assert!(read_installer(local_response(response).await,4, |_| {}).await.is_err());
+        }
+            let response = local_response(http_response("200 OK", "1234")).await;
+            assert_eq!(read_installer(response, 4, |_| {}).await.unwrap(), b"1234");
+        });
     }
 
     fn http_response(status: &str, body: &str) -> Vec<u8> {

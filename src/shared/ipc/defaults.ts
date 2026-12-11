@@ -21,7 +21,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   fullscreen: false,
   alwaysOnTop: false,
   zoom: 1,
-  discordPresence: true,
+  discordPresence: false,
   discordShowSection: false,
   trayUnreadBadge: true,
   windowsNotifications: true,

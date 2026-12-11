@@ -21,7 +21,10 @@ test('additional themes and reading preferences can be selected in preview', asy
     await expect(control).not.toBeChecked()
   }
   await categories.getByRole('button', { name: 'Discord', exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: 'Показывать в Discord', exact: true })).toBeChecked()
+  const presence = page.getByRole('checkbox', { name: 'Показывать в Discord', exact: true })
+  await expect(presence).not.toBeChecked()
+  await presence.press('Space')
+  await expect(presence).toBeChecked()
 })
 
 for (const [width, height] of [[360, 480], [640, 360], [768, 512], [1024, 768], [1920, 1080], [2560, 1440]]) {

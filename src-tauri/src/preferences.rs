@@ -80,7 +80,7 @@ impl Default for ClientPreferences {
             fullscreen: false,
             always_on_top: false,
             zoom: 1.0,
-            discord_presence: true,
+            discord_presence: false,
             discord_show_section: false,
             tray_unread_badge: true,
             windows_notifications: true,
@@ -228,11 +228,14 @@ mod tests {
         assert_eq!(serde_json::to_value(saved).unwrap()["newsEnabled"], false);
     }
 
-    // Saved choices survive while Rich Presence stays enabled by default for new users.
+    // Presence requires opt-in on fresh installs.
     #[test]
-    fn new_preferences_enable_presence_without_overriding_saved_opt_out() {
+    fn presence_defaults_off_and_preserves_saved_choices() {
         let fresh: ClientPreferences = serde_json::from_str("{}").unwrap();
-        assert!(fresh.discord_presence);
+        assert!(!fresh.discord_presence);
+        let opted_in: ClientPreferences =
+            serde_json::from_str(r#"{"discordPresence":true}"#).unwrap();
+        assert!(normalize_preferences(opted_in).discord_presence);
         assert!(!fresh.discord_show_section);
         assert!(!fresh.smooth_scroll);
         assert!(!fresh.underline_links);

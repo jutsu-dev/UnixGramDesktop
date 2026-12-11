@@ -2,10 +2,12 @@
 
 Публичная лента лежит в [`news/announcements.json`](../news/announcements.json). Объявление увидят пользователи приложения, которое запущено в окне или работает в трее. При включённых уведомлениях клиент проверяет ленту примерно раз в 15 минут. Во время тихих часов показ откладывается. Историю можно открыть из настроек при любом положении переключателя новостей.
 
+Лента подписана отдельным ключом Ed25519. При подготовке PowerShell читает защищённый Windows DPAPI ключ из `%LOCALAPPDATA%\UnixGramHistory\updater-signing\news.dpapi`. Для проверки достаточно открытого ключа из репозитория. Клиент пропускает ленты с неверной подписью.
+
 ## Подготовить объявление
 
 ```powershell
-node scripts/prepare-announcement.mjs --id maintenance-december --title "Работы на сайте" --body "Сегодня вечером UnixGram может быть временно недоступен."
+./scripts/prepare-announcement.ps1 --id maintenance-december --title "Работы на сайте" --body "Сегодня вечером UnixGram может быть временно недоступен."
 node scripts/prepare-announcement.mjs --check
 git diff -- news/announcements.json
 ```

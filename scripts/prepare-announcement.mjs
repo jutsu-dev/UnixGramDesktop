@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto'
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
@@ -44,8 +44,25 @@ const { values } = parseArgs({
   },
 })
 const source = readFileSync(feedPath)
-const feed = JSON.parse(source)
+const publicKey = createPublicKey({
+  key: Buffer.from('302a300506032b6570032100' + readFileSync(new URL('../src-tauri/news-public.hex', import.meta.url), 'utf8').trim(), 'hex'),
+  format: 'der', type: 'spki',
+})
+const { signature, ...feed } = JSON.parse(source)
 validateFeed(feed, source.length)
+function payload({ version, announcements }) {
+  // Match the Rust struct field order independently of source formatting.
+  return Buffer.from(JSON.stringify({ version, announcements: announcements.map(
+    ({ id, publishedAt, title, body }) => ({ id, publishedAt, title, body }),
+  ) }))
+}
+function verifyFeed(value, hex) {
+  if (typeof hex !== 'string' || !/^[0-9a-f]{128}$/.test(hex)
+    || !verify(null, payload(value), publicKey, Buffer.from(hex, 'hex'))) {
+    throw new Error('Invalid news signature.')
+  }
+}
+verifyFeed(feed, signature)
 
 if (values.check) {
   if (Object.keys(values).length !== 1) throw new Error('Use --check by itself.')
@@ -64,7 +81,13 @@ if (values.check) {
     throw new Error('The announcement is older than every item in the feed.')
   }
   const update = { version: 1, announcements }
-  const content = `${JSON.stringify(update, null, 2)}\n`
+  if (process.stdin.isTTY) throw new Error('Use scripts/prepare-announcement.ps1 to sign news.')
+  const privateKey = createPrivateKey({
+    key: Buffer.from(readFileSync(0, 'utf8').trim(), 'base64'), format: 'der', type: 'pkcs8',
+  })
+  const signed = sign(null, payload(update), privateKey).toString('hex')
+  verifyFeed(update, signed)
+  const content = JSON.stringify({ ...update, signature: signed }, null, 2) + '\n'
   validateFeed(update, Buffer.byteLength(content))
   const temporary = `${feedPath}.${randomUUID()}.tmp`
   try {
